@@ -2,9 +2,11 @@
 
 OSHub is a university project for creating and managing isolated Linux laboratory environments in Docker containers. The project is being built incrementally so every team member can explain and defend the implementation.
 
-## Stage 2 status
+## Stage 3 ready for review
 
 OSHub now has a local TypeScript Express server with a health endpoint. The client and server use one root `package.json` and lockfile. See `AGENTS.md` for the shared agent handoff.
+
+The local lifecycle API creates, lists, starts, stops, restarts, and deletes Ubuntu labs. See [backend setup and commands](server/README.md) for the local Docker smoke test.
 
 ## Prerequisites
 
@@ -64,8 +66,8 @@ The backend listens on `127.0.0.1` and defaults to port 3001. If the port is tak
 ## Planned stages
 
 1. Architecture and project setup
-2. Local Express backend foundation (current)
-3. Ubuntu container lifecycle with CPU, memory, process, and network restrictions
+2. Local Express backend foundation
+3. Ubuntu container lifecycle with CPU, memory, process, and network restrictions (ready for review)
 4. Minimal environment management UI
 5. Interactive terminal and first end-to-end local demo
 6. SQLite metadata and resource monitoring

@@ -2,6 +2,23 @@
 
 This journal records architectural decisions, commands, tests, problems, and AI assistance. Team members should append a dated entry for meaningful changes.
 
+## 2026-12-01 – Stage 3 restart
+
+- Added `POST /api/environments/:id/restart` with AI assistance. It shares the local-origin check and OSHub ID lookup with start and stop.
+- Type checking and compilation passed. The Docker smoke test confirmed that the restart kept the same container and OSHub IDs, changed the process start time, returned the lab to `running`, and allowed a new command to run as UID 1000. A cross-origin request returned HTTP 403, and a missing lab returned HTTP 404.
+
+## 2026-12-01 – Stage 3 start and stop
+
+- Added start and stop routes with AI assistance. Both resolve the OSHub ID through Docker labels. Docker's already-started and already-stopped responses map to HTTP 204. The routes reject cross-origin browser requests.
+- `npm run typecheck` and `npm run build` passed. A real Docker smoke test verified `created → running → exited → deleted`, repeated actions, rejection of cross-origin requests, HTTP 409 when deleting a running lab, and HTTP 404 for a missing lab.
+
+## Stage 3 first slice – Ubuntu creation, listing, and deletion
+
+- On `marko`, added a Dockerode adapter and environment router with AI assistance. The Ubuntu template uses `ubuntu:24.04`. The developer loads it with `docker pull ubuntu:24.04`.
+- Lab creation uses a fixed non-root user, networking mode `none`, dropped capabilities, no host mounts, and limits of 0.5 CPU cores, 256 MiB RAM, and 64 processes. The API uses OSHub IDs and finds matching containers through Docker labels.
+- Verified type checking and compilation. Against the local daemon, creation returned HTTP 201, listing found the same lab after an Express restart, and deletion returned HTTP 204. An unsupported template returned HTTP 400 and deleting a missing lab returned HTTP 404. `docker inspect` confirmed the container settings. The smoke test removed its temporary container.
+- The next slice adds start and stop operations.
+
 ## 2026-12-01 – Stage 2: Local Express backend
 
 - Added a TypeScript Express server with a loopback listener and `GET /api/health`. The port defaults to 3001 and can be set with `OSHUB_SERVER_PORT`. Invalid ports and bind errors produce startup diagnostics.
