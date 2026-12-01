@@ -1,10 +1,10 @@
-# DevLab – Virtual Linux Laboratory
+# OSHub – Virtual Linux Laboratory
 
-DevLab is a university project for creating and managing isolated Linux laboratory environments in Docker containers. The project is being built incrementally so every team member can explain and defend the implementation.
+OSHub is a university project for creating and managing isolated Linux laboratory environments in Docker containers. The project is being built incrementally so every team member can explain and defend the implementation.
 
-## Stage 1 status
+## Stage 2 status
 
-The scaffold uses a single root `package.json` and lockfile. The client and server are source folders in the same repository. Feature implementation begins after Stage 1 approval.
+OSHub now has a local TypeScript Express server with a health endpoint. The client and server use one root `package.json` and lockfile. See `AGENTS.md` for the shared agent handoff.
 
 ## Prerequisites
 
@@ -40,19 +40,31 @@ npm --version
 docker --version
 docker compose version
 npm ci
+npm run typecheck
+npm run build
 docker compose --profile deployment config --quiet
 ```
 
-These checks validate the dependency lockfile and Compose model. The Dockerfile and application entry points are added in later stages, when runtime checks become possible.
+Run `npm run dev` from the repository root. In a second terminal run:
+
+```bash
+curl -i http://127.0.0.1:3001/api/health
+```
+
+Expect HTTP 200 and `{"status":"ok","service":"oshub"}`. Stop the development server with Ctrl+C. To run the compiled backend, use `npm start` after `npm run build`. The Compose profile remains a scaffold until the Dockerfile is added.
 
 ## Configuration
 
 Copy `.env.example` to `.env` for local development. Never commit `.env`, database files, backups, credentials, or tokens.
 
+OSHub settings use the `OSHUB_` prefix. `NODE_ENV` is the standard Node.js ecosystem setting. The default SQLite filename is `oshub.sqlite`.
+
+The backend listens on `127.0.0.1` and defaults to port 3001. If the port is taken, set `OSHUB_SERVER_PORT=3002` in `.env` and use port 3002 in curl. If curl reports connection refused, check that the server is running and that the port matches its startup message.
+
 ## Planned stages
 
-1. Architecture and project setup (current)
-2. Local Express backend foundation
+1. Architecture and project setup
+2. Local Express backend foundation (current)
 3. Ubuntu container lifecycle with CPU, memory, process, and network restrictions
 4. Minimal environment management UI
 5. Interactive terminal and first end-to-end local demo

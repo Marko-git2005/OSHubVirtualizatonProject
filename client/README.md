@@ -1,4 +1,4 @@
-# Client application
+# OSHub client
 
 The React, TypeScript, Vite, Tailwind CSS, xterm.js, and Recharts application will be initialized in a later stage.
 

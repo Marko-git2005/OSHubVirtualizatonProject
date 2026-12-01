@@ -1,6 +1,6 @@
-# Server application
+# OSHub server
 
-The Node.js, TypeScript, Express, WebSocket, Dockerode, and SQLite application will be initialized in a later stage.
+The TypeScript Express backend starts in `index.ts`. It reads the local port in `config.ts` and registers `GET /api/health` in `app.ts`. Run the npm commands from the repository root.
 
 Planned modules: `environments`, `terminal`, `monitoring`, `automation`, `storage`, `templates`, and `auth`.
 

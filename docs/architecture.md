@@ -1,8 +1,8 @@
-# Proposed architecture
+# OSHub architecture
 
 ## First demo
 
-One local user creates an Ubuntu environment, opens its browser terminal, runs a command, then stops and deletes the container. Express tracks demo environments in memory. Restarting it clears that list, so the lifecycle stage will need a way to identify and clean up DevLab containers after a restart. SQLite and named lab volumes come after the first demo.
+One local user creates an Ubuntu environment, opens its browser terminal, runs a command, then stops and deletes the container. Express tracks demo environments in memory. Restarting it clears that list, so the lifecycle stage will need a way to identify and clean up OSHub containers after a restart. SQLite and named lab volumes come after the first demo.
 
 CPU, memory, process, and network restrictions apply from the first container. Start labs with networking disabled and use the local Docker socket for terminal access.
 
@@ -42,7 +42,7 @@ SQLite stores users, environment metadata, ownership, configuration, activity ti
 
 ### Docker Engine
 
-Dockerode talks to the local Docker Engine through `/var/run/docker.sock`. That socket is mounted only into the trusted DevLab server container during deployment. It is never exposed through a network port and is never mounted into lab containers.
+Dockerode talks to the local Docker Engine through `/var/run/docker.sock`. That socket is mounted only into the trusted OSHub server container during deployment. It is never exposed through a network port and is never mounted into lab containers.
 
 Each lab environment uses:
 
@@ -57,7 +57,7 @@ Each lab environment uses:
 
 A virtual machine emulates hardware and runs its own kernel. A Docker container instead shares the Linux host kernel while isolating processes with namespaces. Control groups (cgroups) account for and limit CPU, memory, and process use. Container images are immutable templates; containers are runtime instances; volumes preserve selected data after a container is deleted.
 
-Containers are lighter than virtual machines, but sharing the host kernel means container isolation is not the same security boundary as a VM. DevLab therefore treats every terminal user as untrusted, applies several Docker restrictions, and keeps host interfaces inaccessible.
+Containers are lighter than virtual machines, but sharing the host kernel means container isolation is not the same security boundary as a VM. OSHub therefore treats every terminal user as untrusted, applies several Docker restrictions, and keeps host interfaces inaccessible.
 
 ## Request flows after authentication and storage are added
 

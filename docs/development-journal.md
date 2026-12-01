@@ -1,6 +1,13 @@
-# Development journal
+# OSHub development journal
 
 This journal records architectural decisions, commands, tests, problems, and AI assistance. Team members should append a dated entry for meaningful changes.
+
+## 2026-12-01 – Stage 2: Local Express backend
+
+- Added a TypeScript Express server with a loopback listener and `GET /api/health`. The port defaults to 3001 and can be set with `OSHUB_SERVER_PORT`. Invalid ports and bind errors produce startup diagnostics.
+- The server runs as a normal Linux process. In a future stage it will use the local Docker socket to ask the Docker daemon to create separate lab containers. The health endpoint checks the HTTP server.
+- Verified `npm run typecheck`, `npm run build`, and `docker compose --profile deployment config --quiet`. Both `npm run dev` and `npm start` returned HTTP 200 with the expected JSON. Invalid and occupied ports exited with status 1. Local socket restrictions in the agent sandbox required running the smoke check with permission.
+- AI assistance covered the initial Express code, test commands, and shared root `AGENTS.md` handoff. The handoff records stage boundaries and security requirements for teammates.
 
 ## 2026-12-01 – Stage 1 revision
 

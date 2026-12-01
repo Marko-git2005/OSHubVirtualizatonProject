@@ -1,4 +1,4 @@
-# Git workflow for four students
+# OSHub Git workflow for four students
 
 Use short-lived feature branches and small pull requests.
 
@@ -20,8 +20,10 @@ From the repository root, validate the current scaffold before opening a pull re
 
 ```bash
 npm ci
+npm run typecheck
+npm run build
 docker compose --profile deployment config --quiet
 ```
 
-Run the relevant build and test scripts once the implementation stages add them to the root manifest.
+For backend changes, also run the health endpoint smoke check in the root README.
 

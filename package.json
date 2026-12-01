@@ -1,10 +1,25 @@
 {
-  "name": "devlab",
+  "name": "oshub",
   "version": "0.1.0",
   "private": true,
-  "description": "Web-based virtual Linux laboratory",
+  "description": "OSHub – Virtual Linux Laboratory",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "start": "node dist/server/index.js"
+  },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
   }
 }
-

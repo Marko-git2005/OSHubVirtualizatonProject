@@ -1,15 +1,18 @@
+name: oshub
+
 services:
-  devlab:
+  oshub:
     profiles: ["deployment"]
+    image: oshub:latest
     build:
       context: .
       dockerfile: Dockerfile
     environment:
       NODE_ENV: production
-      SERVER_PORT: 3001
-      DATABASE_PATH: /app/data/devlab.sqlite
+      OSHUB_SERVER_PORT: 3001
+      OSHUB_DATABASE_PATH: /app/data/oshub.sqlite
     volumes:
-      - devlab-data:/app/data
+      - oshub-data:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
     security_opt:
       - no-new-privileges:true
@@ -18,5 +21,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  devlab-data:
+  oshub-data:
+    name: oshub-data
 
