@@ -7,7 +7,8 @@ OSHub is a four-student Virtualization and Containers course project. Use one ro
 - Stage 1 established the repository layout, OSHub naming, architecture, Git workflow, and Compose scaffold.
 - Stage 2 adds a TypeScript Express API with `GET /api/health` and local configuration. Run `npm ci`, `npm run typecheck`, and `npm run build` from the repository root. Use `npm run dev` and `curl -i http://127.0.0.1:3001/api/health` for a smoke check.
 - `server/app.ts` defines routes, `server/index.ts` starts the app, and `server/config.ts` reads the port. `client/` and `server/templates/` are placeholders.
-- The Compose deployment profile is configuration-only until its Dockerfile exists. The local backend has no Docker or SQLite dependency.
+- Stage 3 on `marko` supports creating, listing, starting, stopping, restarting, and deleting Ubuntu labs through `/api/environments`. See `server/README.md` for the API and local Docker setup. Other backend modules can use `findEnvironmentContainer(id)` to resolve an OSHub lab.
+- The Compose deployment profile is configuration-only until its Dockerfile exists. The backend talks to the local Docker socket and has no SQLite dependency.
 
 ## Stage boundaries and collaboration
 
