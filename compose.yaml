@@ -1,0 +1,22 @@
+services:
+  devlab:
+    profiles: ["deployment"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+      SERVER_PORT: 3001
+      DATABASE_PATH: /app/data/devlab.sqlite
+    volumes:
+      - devlab-data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8080:3001"
+    restart: unless-stopped
+
+volumes:
+  devlab-data:
+
