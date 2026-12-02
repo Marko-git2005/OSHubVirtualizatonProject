@@ -1,50 +1,55 @@
 import { randomUUID } from 'node:crypto';
 import Docker from 'dockerode';
-import { ubuntuTemplate } from '../../templates/ubuntu.js';
+import { findTemplate, type LabTemplate } from '../../templates/catalog.js';
 
 const docker = new Docker({ socketPath: '/var/run/docker.sock' });
 const templateLabel = 'oshub.template';
 const idLabel = 'oshub.environment-id';
-const limits = ubuntuTemplate.limits;
 const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
-function view(id: string, status: string) {
-  return { id, template: ubuntuTemplate.id, status, limits };
+function view(id: string, status: string, template: LabTemplate) {
+  return { id, template: template.id, status, limits: template.limits };
 }
 
 async function findLabs(id?: string) {
-  const label = [`${templateLabel}=${ubuntuTemplate.id}`];
+  const label = [templateLabel];
   if (id) label.push(`${idLabel}=${id}`);
 
-  return docker.listContainers({ all: true, filters: { label } });
+  const labs = await docker.listContainers({ all: true, filters: { label } });
+  return labs.flatMap((lab) => {
+    const labId = lab.Labels[idLabel];
+    const template = findTemplate(lab.Labels[templateLabel]);
+    if (!labId || !idPattern.test(labId) || !template || (id && labId !== id)) return [];
+    return [{ dockerId: lab.Id, id: labId, state: lab.State, template }];
+  });
 }
 
 export async function findEnvironmentContainer(id: string) {
   if (!idPattern.test(id)) return undefined;
 
   const [lab] = await findLabs(id);
-  return lab ? docker.getContainer(lab.Id) : undefined;
+  return lab ? docker.getContainer(lab.dockerId) : undefined;
 }
 
 export async function listEnvironments() {
   const labs = await findLabs();
 
-  return labs.flatMap((lab) => {
-    const id = lab.Labels[idLabel];
-    return id && idPattern.test(id) ? [view(id, lab.State)] : [];
-  });
+  return labs.map((lab) => view(lab.id, lab.state, lab.template));
 }
 
-export async function createEnvironment() {
+export async function createEnvironment(template: LabTemplate) {
   const id = randomUUID();
+  const { limits } = template;
   const memory = limits.memoryMiB * 1024 ** 2;
 
   await docker.createContainer({
     name: `oshub-${id}`,
-    Image: ubuntuTemplate.image,
+    Image: template.image,
     Cmd: ['sleep', 'infinity'],
     User: '1000:1000',
-    Labels: { [templateLabel]: ubuntuTemplate.id, [idLabel]: id },
+    WorkingDir: '/tmp',
+    Env: ['HOME=/tmp'],
+    Labels: { [templateLabel]: template.id, [idLabel]: id },
     HostConfig: {
       Privileged: false,
       NetworkMode: 'none',
@@ -57,5 +62,5 @@ export async function createEnvironment() {
     },
   });
 
-  return view(id, 'created');
+  return view(id, 'created', template);
 }

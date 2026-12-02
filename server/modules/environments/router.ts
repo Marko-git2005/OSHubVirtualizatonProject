@@ -1,6 +1,6 @@
 import { Router, json, type ErrorRequestHandler } from 'express';
 import { createEnvironment, findEnvironmentContainer, listEnvironments } from './docker.js';
-import { ubuntuTemplate } from '../../templates/ubuntu.js';
+import { findTemplate, labTemplates } from '../../templates/catalog.js';
 
 export const environmentsRouter = Router();
 
@@ -17,13 +17,27 @@ environmentsRouter.get('/', async (_request, response) => {
   response.json(await listEnvironments());
 });
 
+environmentsRouter.get('/templates', (_request, response) => {
+  response.json(labTemplates.map(({ id, name }) => ({ id, name })));
+});
+
+environmentsRouter.get('/test', (_request, response) => {
+  if (process.env.NODE_ENV === 'production') {
+    response.sendStatus(404);
+    return;
+  }
+  response.sendFile('server/modules/environments/test-page.html', { root: process.cwd() });
+});
+
 environmentsRouter.post('/', json({ limit: '1kb' }), async (request, response) => {
-  if (request.body?.template !== ubuntuTemplate.id) {
-    response.status(400).json({ error: 'Use the ubuntu template.' });
+  const template = findTemplate(request.body?.template);
+  if (!template) {
+    response.status(400).json({ error: `Choose an approved template: ${labTemplates.map(({ id }) => id).join(', ')}.` });
     return;
   }
 
-  const environment = await createEnvironment();
+  response.locals.labImage = template.image;
+  const environment = await createEnvironment(template);
   response.status(201).json(environment);
 });
 
@@ -76,8 +90,8 @@ const sendError: ErrorRequestHandler = (error, request, response, _next) => {
 
   if (status === 400 || status === 413) {
     response.status(status).json({ error: 'Invalid or oversized JSON request.' });
-  } else if (status === 404 && request.method === 'POST' && request.path === '/') {
-    response.status(503).json({ error: `Ubuntu image missing. Run docker pull ${ubuntuTemplate.image}.` });
+  } else if (status === 404 && response.locals.labImage) {
+    response.status(503).json({ error: `Lab image missing. Run docker pull ${response.locals.labImage}.` });
   } else if (status === 404) {
     response.status(404).json({ error: 'Environment not found.' });
   } else if (status === 409) {
