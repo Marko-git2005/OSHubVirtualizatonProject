@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSHub | Lab lifecycle tester</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; }
+    body { margin: 0; background: #101622; color: #e9eef9; }
+    main { max-width: 56rem; margin: 3rem auto; padding: 0 1rem; }
+    h1 { margin-bottom: .4rem; }
+    p { color: #b7c5dc; }
+    button, select { font: inherit; padding: .5rem .8rem; border: 1px solid #677ca0;
+      border-radius: .4rem; background: #263551; color: inherit; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #create { background: #234864; }
+    #message { min-height: 1.5rem; }
+    #message[data-error] { color: #ffb9b9; }
+    #labs { display: grid; gap: 1rem; }
+    article { background: #182235; border: 1px solid #3a4a66; border-radius: .6rem; padding: 1rem; }
+    h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+    code { overflow-wrap: anywhere; }
+    .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .actions label { align-self: center; }
+    .terminal { margin-top: 1rem; }
+    .terminal summary { cursor: pointer; }
+    .terminal input { box-sizing: border-box; width: 100%; margin-bottom: .5rem;
+      padding: .5rem; background: #101622; color: inherit; border: 1px solid #677ca0;
+      border-radius: .4rem; font: .9rem monospace; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>OSHub Lab Lifecycle Tester</h1>
+    <p>Use the local environment API to create and manage labs.</p>
+    <div class="actions">
+      <label for="template">Template</label>
+      <select id="template" disabled></select>
+      <button id="create" type="button" disabled>Create lab</button>
+      <button id="refresh" type="button">Refresh list</button>
+    </div>
+    <p id="message" role="status"></p>
+    <section id="labs" aria-label="Labs"></section>
+  </main>
+  <script type="module">
+    const api = '/api/environments';
+    const message = document.querySelector('#message');
+    const labs = document.querySelector('#labs');
+    const create = document.querySelector('#create');
+    const template = document.querySelector('#template');
+    const refresh = document.querySelector('#refresh');
+    let busy = false;
+
+    async function request(path = '', options) {
+      const response = await fetch(api + path, { cache: 'no-store', ...options });
+      if (response.status === 204) return;
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`);
+      return body;
+    }
+
+    async function run(label, operation) {
+      if (busy) return;
+      busy = true;
+      message.removeAttribute('data-error');
+      message.textContent = `${label}…`;
+      document.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      template.disabled = true;
+      try {
+        await operation();
+        render(await request());
+        message.textContent = `${label} complete.`;
+      } catch (error) {
+        message.setAttribute('data-error', '');
+        message.textContent = error.message;
+      } finally {
+        busy = false;
+        document.querySelectorAll('button').forEach(button => { button.disabled = false; });
+        create.disabled = template.disabled = template.options.length === 0;
+      }
+    }
+
+    function render(items) {
+      labs.replaceChildren();
+      if (!items.length) labs.textContent = 'No labs. Choose a template and create one.';
+      for (const lab of items) {
+        const card = document.createElement('article');
+        const heading = document.createElement('h2');
+        const id = document.createElement('code');
+        const limits = document.createElement('p');
+        const actions = document.createElement('div');
+        heading.textContent = `${lab.template} · ${lab.status}`;
+        id.textContent = lab.id;
+        limits.textContent = `${lab.limits.cpuCores} CPU · ${lab.limits.memoryMiB} MiB RAM · ${lab.limits.pids} processes`;
+        actions.className = 'actions';
+
+        const available = {
+          created: ['Start', 'Delete'],
+          running: ['Stop', 'Restart'],
+          exited: ['Start', 'Delete'],
+        }[lab.status] ?? [];
+        for (const action of available) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = action;
+          button.onclick = () => {
+            const path = '/' + encodeURIComponent(lab.id);
+            if (action === 'Delete' && !window.confirm('Delete this lab and its files?')) return;
+            void run(action, () => action === 'Delete'
+              ? request(path, { method: 'DELETE' })
+              : request(path + '/' + action.toLowerCase(), { method: 'POST' }));
+          };
+          actions.append(button);
+        }
+        card.append(heading, id, limits, actions);
+        if (lab.status === 'running' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(lab.id)) {
+          card.append(localTerminal(lab.id));
+        }
+        labs.append(card);
+      }
+    }
+
+    function localTerminal(id) {
+      const panel = document.createElement('details');
+      const summary = document.createElement('summary');
+      const instructions = document.createElement('p');
+      const command = document.createElement('input');
+      const copy = document.createElement('button');
+      const feedback = document.createElement('span');
+
+      panel.className = 'terminal';
+      summary.textContent = 'Local test terminal';
+      instructions.textContent = 'Paste this command into a second VS Code or Linux terminal on the Docker host. Try id, then type exit to leave the shell.';
+      command.readOnly = true;
+      command.setAttribute('aria-label', 'Docker shell command');
+      command.value = `docker exec -it oshub-${id} bash`;
+      copy.type = 'button';
+      copy.textContent = 'Copy command';
+      feedback.setAttribute('role', 'status');
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(command.value);
+          feedback.textContent = ' Copied.';
+        } catch {
+          command.focus();
+          command.select();
+          feedback.textContent = ' Command selected. Copy it manually.';
+        }
+      };
+      panel.append(summary, instructions, command, copy, feedback);
+      return panel;
+    }
+
+    create.onclick = () => void run('Create lab', () => request('', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ template: template.value }),
+    }));
+    function updateCreateLabel() {
+      create.textContent = template.value === 'arch' ? 'Arch' : 'Create lab';
+      create.setAttribute('aria-label', template.value === 'arch' ? 'Create Arch lab' : 'Create lab');
+    }
+    template.onchange = updateCreateLabel;
+    refresh.onclick = () => void run('Refresh list', async () => {
+      if (template.options.length) return;
+      for (const item of await request('/templates')) {
+        template.add(new Option(item.name, item.id));
+      }
+      updateCreateLabel();
+    });
+    refresh.click();
+  </script>
+</body>
+</html>

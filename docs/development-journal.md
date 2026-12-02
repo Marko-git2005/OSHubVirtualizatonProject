@@ -2,6 +2,17 @@
 
 This journal records architectural decisions, commands, tests, problems, and AI assistance. Team members should append a dated entry for meaningful changes.
 
+## 2026-12-02 – Multiple lab templates
+
+- Added Python 3.13, Node.js 24, and Debian 12 alongside Ubuntu using Docker Official Images. The catalog drives both create validation and the local browser picker. Existing Ubuntu labels and the lifecycle response shape are supported. AI assistance covered implementation and local verification.
+- Verified each template against Docker through creation, shell access as UID 1000, OS or runtime version, limits, restart, stop, and deletion. The API rejected an arbitrary image name. The test removed its temporary labs.
+- Added the Arch template using `archlinux:base` and the **Arch** create-button label with AI assistance. Verified the label, Bash access as UID 1000, lab limits, and the lifecycle against Docker.
+
+## 2026-12-02 – Lifecycle testing tools
+
+- Added a standalone smoke script and a local HTML test page within Marko's environment module with AI assistance. Both exercise the existing lifecycle API with one Ubuntu template. The page is hidden in production.
+- Type checking and compilation passed. The smoke script passed against Docker and deleted its temporary lab. HTTP checks confirmed the test page is served in development and returns 404 in production.
+
 ## 2026-12-01 – Stage 3 restart
 
 - Added `POST /api/environments/:id/restart` with AI assistance. It shares the local-origin check and OSHub ID lookup with start and stop.
