@@ -10,7 +10,7 @@ Start a lab and expand **Local test terminal** to copy its Docker shell command.
 
 To exercise the same API automatically, run `node server/modules/environments/smoke.mjs`. It defaults to Ubuntu. For another template, pass the local base URL and template ID, for example `node server/modules/environments/smoke.mjs http://127.0.0.1:3001 python`. The test creates its own lab, checks each lifecycle state, and attempts cleanup if a check fails.
 
-Start Docker, confirm your local user can run `docker info`, and pull the template image you plan to use. The browser picker reads the catalog from `GET /api/environments/templates`.
+Start Docker, confirm your local user can run `docker info`, and pull the template image you plan to use. Set `OSHUB_DOCKER_SOCKET_PATH` to Docker Desktop's Linux user socket when `/var/run/docker.sock` is unavailable. The browser picker reads the catalog from `GET /api/environments/templates`.
 
 | Template ID | Image to pull | Try in a running lab |
 | --- | --- | --- |

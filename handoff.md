@@ -4,7 +4,7 @@ OSHub is our virtual Linux lab for the IVCS course. The first browser demo is **
 
 ## Where to start
 
-The lifecycle API, approved templates, smoke test, and local browser tester are on `marko`. Marko's implementation has passed end-to-end tests against Docker. Merge the `marko` PR into `main` before treating the API as the shared integration baseline. Everyone can start with mock data before that merge.
+The lifecycle API, approved templates, smoke test, local browser tester, React terminal UI, and lifecycle controls are available on the repository. The lifecycle implementation has passed Docker smoke tests. Everyone can develop with mock data or use the shared API baseline.
 
 - [AGENTS.md](AGENTS.md) has the shared repository instructions and current technical handoff.
 - [Backend README](server/README.md) has the full API walkthrough and image pull commands.
@@ -19,9 +19,10 @@ npm ci
 docker info
 docker pull ubuntu:24.04
 npm run dev
+npm run dev:client
 ```
 
-Leave the server running. Open the [local lifecycle tester](http://127.0.0.1:3001/api/environments/test) or run the following in a second terminal. If the server prints a different port, use that port.
+Leave both processes running. Open `http://127.0.0.1:5173/` for the environment hub or `/?mock=1` for synthetic labs. The [local lifecycle tester](http://127.0.0.1:3001/api/environments/test) remains available. Run the following in a second terminal; if the backend uses another port, substitute it.
 
 ```bash
 curl -i http://127.0.0.1:3001/api/health
@@ -56,9 +57,9 @@ Pass the OSHub lab `id` between UI features. Backend modules can use `findEnviro
 
 ### Dona (`dona`) — Browser terminal
 
-- Start with an xterm.js panel and a mock WebSocket. Agree on the message format for keyboard input, output, resize, and errors before connecting the real backend.
-- Resolve the selected running lab through the shared backend lookup. Use the lab's approved template to choose the terminal program. Ubuntu, Debian, and Arch open Bash. Python opens its `>>>` prompt, and Node.js opens its `>` prompt.
-- Verify typing, output, resizing, disconnects, and errors when a lab stops. Closing a terminal should leave the lab running. Test `print("Hello, world!")` and `console.log("Hello World")` directly in their respective prompts.
+- The xterm.js panel, mock mode, and live WebSocket bridge are implemented.
+- The backend resolves the selected running lab through `findEnvironmentContainer(id)` and uses the approved template. Ubuntu, Debian, and Arch open Bash. Python opens `>>>`, and Node.js opens `>`.
+- Verified typing, output, resizing, disconnects, stopped-lab errors, Python `print("Hello, world!")`, and Node.js `console.log("Hello World")`. Closing a terminal leaves the lab running.
 
 ### Bojan (`bojan`) — Monitoring and limits
 
@@ -69,7 +70,7 @@ Pass the OSHub lab `id` between UI features. Backend modules can use `findEnviro
 ### Genta (`genta`) — Templates, automation, and storage
 
 - Own future edits to [the approved template catalog](server/templates/catalog.ts). Ubuntu, Python, Node.js, Debian, and Arch are already available. Verify any new image against the shared lifecycle and restrictions.
-- Develop the idle-time rule with fake timestamps. Before connecting it, agree with Dona on which terminal events count as activity. Reuse the lifecycle stop operation and test that active labs stay running.
+- Consume Dona's `onTerminalActivity` events for idle tracking: successful terminal sessions emit `session_opened`, and non-empty input emits `terminal_input` at most once every 12 seconds per lab. Output, resize, heartbeat, and close events do not count. Use the existing 30-minute `OSHUB_INACTIVITY_TIMEOUT_MINUTES` setting and fake timestamps to test deadline handling; stop expired labs through the lifecycle API and confirm active labs remain running.
 - Define where users' files live and introduce Docker named volumes. Verify data survives container replacement before implementing backup and restore. Test restore using disposable lab data.
 
 ## Work in parallel and integrate in order

@@ -20,10 +20,11 @@ From the repository root, validate the current scaffold before opening a pull re
 
 ```bash
 npm ci
+npm test
 npm run typecheck
 npm run build
 docker compose --profile deployment config --quiet
 ```
 
-For backend changes, also run the health endpoint smoke check in the root README.
+For environment lookup or server startup changes, run `node server/modules/environments/smoke.mjs` with Docker configured. Run the health endpoint smoke check in the root README for backend changes.
 

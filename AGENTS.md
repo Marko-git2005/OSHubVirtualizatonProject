@@ -5,23 +5,22 @@ OSHub is a four-student Virtualization and Containers course project. Use one ro
 ## Current state
 
 - Stage 1 established the repository layout, OSHub naming, architecture, Git workflow, and Compose scaffold.
-- Stage 2 adds a TypeScript Express API with `GET /api/health` and local configuration. Run `npm ci`, `npm run typecheck`, and `npm run build` from the repository root. Use `npm run dev` and `curl -i http://127.0.0.1:3001/api/health` for a smoke check.
-- `server/app.ts` registers routes, `server/index.ts` starts the app, and `server/config.ts` reads the port. `client/` is a placeholder. `server/templates/catalog.ts` lists Ubuntu, Python, Node.js, Debian, and Arch. Every template uses the same current resource limits.
+- Stage 2 adds a TypeScript Express API with `GET /api/health` and local configuration. Run `npm ci`, `npm test`, `npm run typecheck`, and `npm run build` from the repository root. Use `npm run dev` and `curl -i http://127.0.0.1:3001/api/health` for a smoke check.
+- `server/app.ts` registers routes, `server/index.ts` starts the HTTP and terminal WebSocket server, and `server/config.ts` reads the port. `client/` is a Vite/React xterm.js environment hub with create/start/restart/stop/delete controls and a Docker-independent mock mode (`/?mock=1`). `server/templates/catalog.ts` lists Ubuntu, Python, Node.js, Debian, and Arch. Every template uses the same current resource limits.
+- Docker access defaults to `/var/run/docker.sock`; `OSHUB_DOCKER_SOCKET_PATH` can point to Docker Desktop's user socket on Linux.
 - The Compose deployment profile is configuration-only until its Dockerfile exists. The backend talks to the local Docker socket and has no SQLite dependency.
 
 ## Stage 3 handoff
 
 - Marko's local lifecycle tools are `/api/environments/test` in the browser and `node server/modules/environments/smoke.mjs` in a second terminal. Both use the existing API. The browser test page lives within the environment module and is disabled in production.
 
-- The Ubuntu lifecycle is implemented on `marko` and published as commit `96c9a78` on `origin/marko`. Open or review the PR into `main`. Once merged, teammates can update their branches from `main` for integration.
+- The Ubuntu lifecycle is implemented and available on the shared `main` branch. Teammates should sync with `origin/main` before terminal, monitoring, or automation integration.
 - The local API creates and lists labs at `/api/environments`. It accepts `POST /api/environments/:id/start`, `POST /api/environments/:id/stop`, `POST /api/environments/:id/restart`, and `DELETE /api/environments/:id`. The list returns `id`, `template`, `status`, and `limits` (`cpuCores`, `memoryMiB`, and `pids`). See `server/README.md` for setup and curl commands.
 - Verified health, create, list, start, command execution as UID 1000, restart, stop, and delete against Docker. The same lab remained visible after Express restarted. Inspected network isolation, absence of host mounts, and CPU, memory, and process limits. Type checking, compilation, and Compose configuration validation passed.
-- **Dona (`dona`)** can use `findEnvironmentContainer(id)` in `server/modules/environments/docker.ts` to resolve a running lab for the browser terminal. Develop against a mock WebSocket until the lifecycle is available on the branch.
-  - When implementing the web terminal, open Python labs (`python`) directly in the Python interactive prompt (`>>>`) and Node.js labs (`nodejs`) directly in the Node.js interactive prompt (`>`). Open Ubuntu, Debian, and Arch labs in Bash.
-  - Choose the launch command on the backend from the resolved lab's approved template. Use an interactive Docker exec session with a TTY so the prompt, input, output, and terminal resizing work in the browser. Closing the session should leave the lab running.
-  - Verify that `print("Hello, world!")` in a Python lab and `console.log("Hello World")` in a Node.js lab print directly in the browser without a separate shell command.
+- **Dona (`dona`)** owns `server/modules/terminal/websocket.ts` and `client/src/TerminalApp.tsx`. The browser lists labs, opens `/api/terminal/:id` only for running labs, and exchanges JSON `ready`, `input`, `output`, `resize`, `error`, and `exit` messages. The server resolves IDs through `findEnvironmentContainer(id)`, checks the approved template, and starts an interactive TTY exec. Python opens `>>>`, Node.js opens `>`, and Ubuntu, Debian, and Arch open Bash. Closing a session closes only the exec stream; it never stops the lab. The terminal exposes an injectable `onTerminalActivity` callback: session openings emit immediately, and non-empty input emits at most once every 12 seconds per lab. Output, resize, heartbeat, and close events do not count. Use `/?mock=1` to exercise the client without Docker.
+  - Verify that `print("Hello, world!")` in a Python lab and `console.log("Hello World")` in a Node.js lab print directly in the browser without a separate shell command. Test resize, disconnects, stopped/missing labs, and structured WebSocket errors.
 - **Bojan (`bojan`)** can use the same lookup for Docker stats and the API's limit fields for display. The lifecycle currently applies fixed limits. Coordinate changes to those limits with Marko.
-- **Genta (`genta`)** owns future changes to the approved template catalog. The templates use the same lifecycle and isolation rules, and the browser picker loads them from `GET /api/environments/templates`. Idle shutdown can use the lifecycle stop operation once terminal activity rules are agreed with Dona. Set up persistent lab storage before backup and restore.
+- **Genta (`genta`)** owns future changes to the approved template catalog. The templates use the same lifecycle and isolation rules, and the browser picker loads them from `GET /api/environments/templates`. Idle shutdown can consume Dona's terminal activity callback and use the lifecycle stop operation. The configured idle threshold is 30 minutes (`OSHUB_INACTIVITY_TIMEOUT_MINUTES`); test deadline handling with fake timestamps. Set up persistent lab storage before backup and restore.
 
 ## Stage boundaries and collaboration
 
