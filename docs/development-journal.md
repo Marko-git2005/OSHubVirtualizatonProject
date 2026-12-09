@@ -2,6 +2,26 @@
 
 This journal records architectural decisions, commands, tests, problems, and AI assistance. Team members should append a dated entry for meaningful changes.
 
+## 2026-12-09 – Browser terminal verification and integration
+
+- Added the main-page lifecycle controls: create, start, restart, stop, and delete labs.
+- Verified Ubuntu, Debian, and Arch Bash; Python `print("Hello, world!")`; and Node.js `console.log("Hello World")` through Docker.
+- Verified terminal resize, wrapping, disconnects, and stopped-lab errors. Tested create → start → terminal → restart → stop → delete end to end; no temporary labs remained.
+- Made the Docker socket configurable with `OSHUB_DOCKER_SOCKET_PATH` for Docker Desktop.
+- Ran `npm test`, `npm run typecheck`, `npm run build`, and `git diff --check`; all passed. The Ubuntu lifecycle smoke test also passed for health, create, list, start, restart, stop, and delete.
+
+## 2026-12-08 – Browser terminal implementation
+
+- Switched to the `dona` branch and set up React, Vite, and xterm.js.
+- Added the mock terminal, WebSocket bridge, template-specific shell/REPL launch commands, and the injectable terminal activity callback.
+- Fixed live TTY streaming and added tests for fake-clock activity throttling.
+
+## 2026-12-06 – Browser terminal workflow and setup
+
+- Reviewed the terminal handoff and documented the mock-first workflow, template-specific prompts, proposed WebSocket message contract, and local security boundaries in the architecture notes with AI assistance.
+- Switched to the `dona` branch, installed the repository dependencies, and verified the existing server scaffold with typecheck, build, and the health endpoint.
+
+
 ## 2026-12-02 – Multiple lab templates
 
 - Added Python 3.13, Node.js 24, and Debian 12 alongside Ubuntu using Docker Official Images. The catalog drives both create validation and the local browser picker. Existing Ubuntu labels and the lifecycle response shape are supported. AI assistance covered implementation and local verification.

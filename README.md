@@ -2,11 +2,11 @@
 
 OSHub is a university project for creating and managing isolated Linux laboratory environments in Docker containers. The project is being built incrementally so every team member can explain and defend the implementation.
 
-## Stage 3 ready for review
+## Local API and browser terminal
 
-OSHub now has a local TypeScript Express server with a health endpoint. The client and server use one root `package.json` and lockfile. See `AGENTS.md` for the shared agent handoff.
+OSHub has a local TypeScript Express API, a Docker-backed environment lifecycle, and a React/xterm.js browser terminal. The client and server use one root `package.json` and lockfile. See `AGENTS.md` for the shared agent handoff.
 
-The local lifecycle API creates, lists, starts, stops, restarts, and deletes Ubuntu labs. See [backend setup and commands](server/README.md) for the local Docker smoke test.
+The lifecycle API creates, lists, starts, stops, restarts, and deletes approved labs. See [backend setup and commands](server/README.md) for the Docker smoke test.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ The local lifecycle API creates, lists, starts, stops, restarts, and deletes Ubu
 ## Repository layout
 
 ```text
-client/          React browser application
+client/          React/Vite browser terminal
 server/          Express API, WebSocket server, and Docker integration
   templates/     Approved environment definitions
 package.json     Dependencies and scripts for the entire project
@@ -42,12 +42,22 @@ npm --version
 docker --version
 docker compose version
 npm ci
+npm test
 npm run typecheck
 npm run build
 docker compose --profile deployment config --quiet
 ```
 
-Run `npm run dev` from the repository root. In a second terminal run:
+Run the API and browser client in separate terminals from the repository root:
+
+```bash
+npm run dev
+npm run dev:client
+```
+
+Open `http://127.0.0.1:5173/`. The main page can create a lab from an approved template, start it, open its terminal, then stop or delete it. Restart is also available for running labs; deletion requires a stopped lab and confirmation. For a Docker-independent mock workflow with synthetic labs and the same controls, open `http://127.0.0.1:5173/?mock=1`. The [local lifecycle tester](http://127.0.0.1:3001/api/environments/test) remains available for API checks.
+
+In a third terminal, the API health check is:
 
 ```bash
 curl -i http://127.0.0.1:3001/api/health
@@ -61,15 +71,17 @@ Copy `.env.example` to `.env` for local development. Never commit `.env`, databa
 
 OSHub settings use the `OSHUB_` prefix. `NODE_ENV` is the standard Node.js ecosystem setting. The default SQLite filename is `oshub.sqlite`.
 
-The backend listens on `127.0.0.1` and defaults to port 3001. If the port is taken, set `OSHUB_SERVER_PORT=3002` in `.env` and use port 3002 in curl. If curl reports connection refused, check that the server is running and that the port matches its startup message.
+The backend listens on `127.0.0.1` and defaults to port 3001; the Vite proxy follows `OSHUB_SERVER_PORT`. The client defaults to port 5173 and follows `OSHUB_CLIENT_PORT`. If a port is taken, change the matching value in `.env`. If curl reports connection refused, check that the server is running and that the port matches its startup message.
+
+Docker access defaults to `/var/run/docker.sock`. For Docker Desktop on Linux, set `OSHUB_DOCKER_SOCKET_PATH` in `.env` to the absolute path of its user socket, commonly `/home/<user>/.docker/desktop/docker.sock`.
 
 ## Planned stages
 
 1. Architecture and project setup
 2. Local Express backend foundation
 3. Ubuntu container lifecycle with CPU, memory, process, and network restrictions (ready for review)
-4. Minimal environment management UI
-5. Interactive terminal and first end-to-end local demo
+4. Minimal environment management UI (implemented)
+5. Interactive terminal and first end-to-end local demo (implemented and locally verified)
 6. SQLite metadata and resource monitoring
 7. Persistent files, inactivity automation, backup and restore, and additional templates
 8. Authentication, ownership, security hardening, and home-server deployment

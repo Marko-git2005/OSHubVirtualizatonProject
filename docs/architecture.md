@@ -2,7 +2,7 @@
 
 ## First demo
 
-One local user creates an Ubuntu environment, opens its browser terminal, runs a command, then stops and deletes the container. Express tracks demo environments in memory. Restarting it clears that list, so the lifecycle stage will need a way to identify and clean up OSHub containers after a restart. SQLite and named lab volumes come after the first demo.
+One local user creates an environment, opens its browser terminal, runs commands, then stops and deletes the container. Docker labels preserve OSHub IDs and Docker state, so the lifecycle list remains available after Express restarts. SQLite and named lab volumes follow later stages.
 
 CPU, memory, process, and network restrictions apply from the first container. Start labs with networking disabled and use the local Docker socket for terminal access.
 
@@ -42,7 +42,7 @@ SQLite stores users, environment metadata, ownership, configuration, activity ti
 
 ### Docker Engine
 
-Dockerode talks to the local Docker Engine through `/var/run/docker.sock`. That socket is mounted only into the trusted OSHub server container during deployment. It is never exposed through a network port and is never mounted into lab containers.
+Dockerode talks to the local Docker Engine through `OSHUB_DOCKER_SOCKET_PATH`, which defaults to `/var/run/docker.sock`. Docker Desktop on Linux can use its user socket instead. The socket is private to the trusted OSHub server; it is never exposed through a network port or mounted into lab containers.
 
 Each lab environment uses:
 
@@ -71,10 +71,30 @@ Containers are lighter than virtual machines, but sharing the host kernel means 
 
 ### Interactive terminal
 
-1. The authenticated browser opens a WebSocket for an owned environment.
-2. The server starts a Docker `exec` session with a pseudo-terminal.
-3. Input, output, and resize messages pass through the server.
-4. Disconnects close the exec stream but do not delete persistent data.
+1. The browser lists labs from `GET /api/environments` and lets the user select a running lab. The xterm.js panel owns the connection state and terminal resize events.
+2. `/?mock=1` supplies synthetic running labs and a mock WebSocket transport, allowing prompt input/output, resize, disconnect, and error UI to be exercised without Docker.
+3. Live mode connects to `/api/terminal/:id`. The server resolves the OSHub ID with `findEnvironmentContainer(id)`, checks the container state and approved template, then starts the matching program: Python opens `>>>`, Node.js opens `>`, and Ubuntu, Debian, and Arch open Bash.
+4. The server creates an interactive Docker `exec` session with a TTY, bridges data, and applies terminal resize messages. Docker credentials and internal container IDs remain server-side.
+5. Closing the browser connection closes only the exec stream. It does not stop, restart, or delete the lab. Missing or stopped labs return a structured terminal error; a process exit returns its exit code when available.
+
+The live endpoint uses JSON text frames:
+
+| Direction | Message | Payload |
+| --- | --- | --- |
+| Server to browser | `ready` | Session is attached and accepts input |
+| Browser to server | `input` | `data` typed by the user |
+| Browser to server | `resize` | terminal `cols` and `rows` |
+| Server to browser | `output` | `data` from the terminal stream |
+| Server to browser | `error` | stable error `code` and display-safe `message` |
+| Server to browser | `exit` | optional process `code` when the exec session ends |
+
+The route is loopback-only during development. Before remote access, authenticate both the HTTP environment lookup and WebSocket upgrade and verify environment ownership. Acceptance checks cover typing/output, resize, disconnect, errors, and the Python `print("Hello, world!")` and Node.js `console.log("Hello World")` expressions directly at their prompts. Leaving either session must leave its lab running.
+
+### Terminal activity and idle shutdown
+
+The terminal module exposes `onTerminalActivity(event)` as an injectable callback; it does not depend on the automation module. Events contain the OSHub `labId`, a server-generated Unix timestamp in milliseconds, and a reason (`session_opened` or `terminal_input`). A successful terminal session emits `session_opened` immediately. Non-empty user input emits `terminal_input` no more than once every 12 seconds per lab, using an injectable clock for deterministic tests.
+
+Terminal output, resize messages, WebSocket heartbeats, and close/disconnect events do not count as activity. The existing `.env.example` sets `OSHUB_INACTIVITY_TIMEOUT_MINUTES=30`, within the agreed 15–30 minute range. Genta's idle-shutdown work can consume the callback and stop an expired lab through the existing lifecycle operation; the scheduler and persistence of activity timestamps are not part of the terminal module.
 
 ## Team module boundaries
 

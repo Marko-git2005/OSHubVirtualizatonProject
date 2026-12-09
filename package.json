@@ -6,22 +6,34 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch server/index.ts",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc",
+    "dev:client": "vite --config client/vite.config.ts",
+    "test": "node --import tsx --test test/terminal-activity.test.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p client/tsconfig.json",
+    "build": "tsc && vite build --config client/vite.config.ts",
     "start": "node dist/server/index.js"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "dockerode": "^5.0.1",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@types/dockerode": "^4.0.2",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.1",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2"
   }
 }
