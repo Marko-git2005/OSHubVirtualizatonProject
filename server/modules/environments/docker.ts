@@ -2,10 +2,15 @@ import { randomUUID } from 'node:crypto';
 import Docker from 'dockerode';
 import { findTemplate, type LabTemplate } from '../../templates/catalog.js';
 
-const docker = new Docker({ socketPath: '/var/run/docker.sock' });
+let docker: Docker | undefined;
 const templateLabel = 'oshub.template';
 const idLabel = 'oshub.environment-id';
 const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+
+function getDocker() {
+  docker ??= new Docker({ socketPath: process.env.OSHUB_DOCKER_SOCKET_PATH || '/var/run/docker.sock' });
+  return docker;
+}
 
 function view(id: string, status: string, template: LabTemplate) {
   return { id, template: template.id, status, limits: template.limits };
@@ -15,7 +20,7 @@ async function findLabs(id?: string) {
   const label = [templateLabel];
   if (id) label.push(`${idLabel}=${id}`);
 
-  const labs = await docker.listContainers({ all: true, filters: { label } });
+  const labs = await getDocker().listContainers({ all: true, filters: { label } });
   return labs.flatMap((lab) => {
     const labId = lab.Labels[idLabel];
     const template = findTemplate(lab.Labels[templateLabel]);
@@ -28,7 +33,7 @@ export async function findEnvironmentContainer(id: string) {
   if (!idPattern.test(id)) return undefined;
 
   const [lab] = await findLabs(id);
-  return lab ? docker.getContainer(lab.dockerId) : undefined;
+  return lab ? getDocker().getContainer(lab.dockerId) : undefined;
 }
 
 export async function listEnvironments() {
@@ -42,7 +47,7 @@ export async function createEnvironment(template: LabTemplate) {
   const { limits } = template;
   const memory = limits.memoryMiB * 1024 ** 2;
 
-  await docker.createContainer({
+  await getDocker().createContainer({
     name: `oshub-${id}`,
     Image: template.image,
     Cmd: ['sleep', 'infinity'],
