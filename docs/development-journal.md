@@ -2,6 +2,10 @@
 
 This journal records architectural decisions, commands, tests, problems, and AI assistance. Team members should append a dated entry for meaningful changes.
 
+## 2026-12-10 – Highlighted command input
+
+- Added template-specific highlighting directly on the active Bash, Python, and Node.js terminal prompt, with AI assistance.
+
 ## 2026-12-09 – Browser terminal verification and integration
 
 - Added the main-page lifecycle controls: create, start, restart, stop, and delete labs.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
+import { highlightTerminalInput } from './terminalHighlight.js';
 
 type Environment = {
   id: string;
@@ -225,6 +226,7 @@ function TerminalApp() {
     if (!host) return;
 
     const instance = new Terminal({
+      allowProposedApi: true,
       cursorBlink: true,
       convertEol: false,
       disableStdin: true,
@@ -283,6 +285,12 @@ function TerminalApp() {
       fitAddon.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (terminal.current && selected && connection === 'connected') {
+      return highlightTerminalInput(terminal.current, selected.template);
+    }
+  }, [selected?.template, connection]);
 
   useEffect(() => {
     transport.current?.close();
