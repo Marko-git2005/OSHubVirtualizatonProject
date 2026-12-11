@@ -115,3 +115,16 @@ An AI assistant helped propose the architecture, repository layout, security che
 - The first workspace check reported that no npm workspaces existed because the empty directories had no package manifests. Minimal private manifests were added for each planned workspace.
 - The managed development environment initially prevented Git from writing `.git`; repository initialization required permission to write protected Git metadata.
 
+
+## 2026-12-10 · Windows Docker Desktop connection
+
+- The OSHub API returned HTTP 503 for lab operations because native Windows tried to open /var/run/docker.sock. With AI assistance, updated the Docker adapter to use the Docker Desktop Linux engine named pipe on Windows and documented the existing override.
+- Verified HTTP 200 from GET /api/environments and ran node server/modules/environments/smoke.mjs http://127.0.0.1:3001 <template> for Ubuntu, Python, Node.js, Debian, and Arch. All five passed create, list, start, restart, stop, and delete.
+- npm.cmd test, npm.cmd run typecheck, and npm.cmd run build passed. The build reported a bundle size warning.
+
+## 2026-12-10 · Bojan — Implement lab monitoring
+
+- Added loopback-only Docker stats over a separate WebSocket and selected-lab CPU and RAM charts, process/thread counts, configured limits, and sample data in mock mode. AI assistance covered implementation, documentation, and verification.
+- Ran npm.cmd test, npm.cmd run typecheck, npm.cmd run build, and node server/modules/monitoring/smoke.mjs http://127.0.0.1:5173. The smoke test verified repeated live Docker samples through Vite, simultaneous terminal connectivity, and stopped and missing lab responses. The build reported a bundle size warning. Browser inspection was blocked by the unavailable browser access host.
+
+- Recorded the agreement with Marko to keep resource limits fixed. Extended the monitoring smoke test to check the configured values and verify that metrics resume after a stopped lab starts again. The smoke test passed through Vite.

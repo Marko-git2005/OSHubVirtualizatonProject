@@ -10,7 +10,7 @@ Start a lab and expand **Local test terminal** to copy its Docker shell command.
 
 To exercise the same API automatically, run `node server/modules/environments/smoke.mjs`. It defaults to Ubuntu. For another template, pass the local base URL and template ID, for example `node server/modules/environments/smoke.mjs http://127.0.0.1:3001 python`. The test creates its own lab, checks each lifecycle state, and attempts cleanup if a check fails.
 
-Start Docker, confirm your local user can run `docker info`, and pull the template image you plan to use. Set `OSHUB_DOCKER_SOCKET_PATH` to Docker Desktop's Linux user socket when `/var/run/docker.sock` is unavailable. The browser picker reads the catalog from `GET /api/environments/templates`.
+Start Docker, confirm your local user can run `docker info`, and pull the template image you plan to use. On Windows, run Docker Desktop in Linux containers mode. OSHub uses `//./pipe/dockerDesktopLinuxEngine` on Windows and `/var/run/docker.sock` on Unix. If you have an older `.env` with the Linux socket explicitly set on Windows, remove that setting to use the Windows default. Set `OSHUB_DOCKER_SOCKET_PATH` if your installation uses a different local endpoint. The browser picker reads the catalog from `GET /api/environments/templates`.
 
 | Template ID | Image to pull | Try in a running lab |
 | --- | --- | --- |
@@ -42,7 +42,11 @@ Docker labels connect an OSHub ID to its container. The list reads those labels 
 
 If Docker returns a permission or daemon error, check `docker info` with the same user that runs npm. If the image is missing, the API reports the matching pull command. Newly created labs start in writable `/tmp` and run without network access, so installing packages from the internet inside a lab is unavailable.
 
-Planned modules: `environments`, `terminal`, `monitoring`, `automation`, `storage`, `templates`, and `auth`.
+## Lab monitoring
+
+Connect from the local browser to `/api/monitoring/:id` using the OSHub lab ID. The WebSocket emits `{type: "sample", timestamp, cpuCores, memoryMiB, pids}` while the lab runs. CPU cores represent average usage over Docker's sample interval. RAM is the working set and PIDs count processes and threads. The lifecycle response supplies the configured limits. Unavailable fields are `null`. The messages `{type: "stopped"}`, `{type: "missing"}`, and `{type: "error"}` precede WebSocket close codes 4409, 4404, and 1011, respectively.
+
+With the local API running and Ubuntu pulled, run `node server/modules/monitoring/smoke.mjs`. The script creates a temporary lab and verifies real samples, terminal coexistence, stop handling, and missing lab handling. Pass `http://127.0.0.1:5173` to test through a running Vite proxy.
 
 Dependencies and npm scripts live in the root manifest. Approved images are defined in `server/templates/`.
 

@@ -1,7 +1,6 @@
-import type { IncomingMessage, Server } from 'node:http';
 import { findEnvironmentContainer } from '../environments/docker.js';
 import { findTemplate } from '../../templates/catalog.js';
-import { WebSocketServer, type RawData, type WebSocket } from 'ws';
+import { type RawData, type WebSocket } from 'ws';
 import {
   createTerminalActivityReporter,
   type TerminalActivityReporter,
@@ -9,7 +8,6 @@ import {
 } from './activity.js';
 
 const templateLabel = 'oshub.template';
-const environmentPath = /^\/api\/terminal\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
 const launchCommands = {
   ubuntu: ['bash'],
   debian: ['bash'],
@@ -17,33 +15,10 @@ const launchCommands = {
   python: ['python3'],
   nodejs: ['node'],
 } as const;
-const localHosts = new Set(['127.0.0.1', 'localhost', '::1']);
-const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
 type TerminalMessage =
   | { type: 'input'; data: string }
   | { type: 'resize'; cols: number; rows: number };
-
-function isLocalUrl(value: string | undefined) {
-  if (!value) return false;
-
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) && localHosts.has(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
-function rejectUpgrade(socket: NodeJS.Socket, status: number, message: string) {
-  const body = `${message}\n`;
-  socket.end(
-    `HTTP/1.1 ${status} ${status === 404 ? 'Not Found' : status === 409 ? 'Conflict' : 'Service Unavailable'}\r\n` +
-      'Connection: close\r\n' +
-      'Content-Type: text/plain; charset=utf-8\r\n' +
-      `Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`,
-  );
-}
 
 function sendMessage(socket: WebSocket, message: object) {
   if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
@@ -177,30 +152,7 @@ async function startSession(
   }
 }
 
-export function attachTerminalWebSocket(
-  server: Server,
-  options: TerminalActivityReporterOptions = {},
-) {
+export function createTerminalSessionHandler(options: TerminalActivityReporterOptions = {}) {
   const activityReporter = createTerminalActivityReporter(options);
-
-  server.on('upgrade', (request: IncomingMessage, socket, head) => {
-    const requestUrl = new URL(request.url ?? '/', 'http://127.0.0.1');
-    const match = environmentPath.exec(requestUrl.pathname);
-
-    if (!match) {
-      rejectUpgrade(socket, 404, 'Terminal endpoint not found.');
-      return;
-    }
-
-    const requestHost = request.headers.host;
-    const origin = request.headers.origin;
-    if (!isLocalUrl(origin) || !isLocalUrl(requestHost ? `http://${requestHost}` : undefined)) {
-      rejectUpgrade(socket, 404, 'Terminal endpoint not found.');
-      return;
-    }
-
-    webSocketServer.handleUpgrade(request, socket, head, (client) => {
-      void startSession(client, match[1], activityReporter);
-    });
-  });
+  return (client: WebSocket, id: string) => startSession(client, id, activityReporter);
 }
