@@ -9,7 +9,7 @@ CPU, memory, process, and network restrictions apply from the first container. S
 ## Target system overview
 
 ```text
-Browser (React + xterm.js + Recharts)
+Browser (React + xterm.js + monitoring charts)
              |
        HTTP + WebSocket
              |
@@ -42,7 +42,7 @@ SQLite stores users, environment metadata, ownership, configuration, activity ti
 
 ### Docker Engine
 
-Dockerode talks to the local Docker Engine through `OSHUB_DOCKER_SOCKET_PATH`, which defaults to `/var/run/docker.sock`. Docker Desktop on Linux can use its user socket instead. The socket is private to the trusted OSHub server; it is never exposed through a network port or mounted into lab containers.
+Dockerode talks to the local Docker Engine through Docker Desktop's Linux engine named pipe on Windows and `/var/run/docker.sock` on Unix. Set `OSHUB_DOCKER_SOCKET_PATH` to use a different local endpoint. The socket is private to the trusted OSHub server.
 
 Each lab environment uses:
 
@@ -72,10 +72,9 @@ Containers are lighter than virtual machines, but sharing the host kernel means 
 ### Interactive terminal
 
 1. The browser lists labs from `GET /api/environments` and lets the user select a running lab. The xterm.js panel owns the connection state and terminal resize events.
-2. `/?mock=1` supplies synthetic running labs and a mock WebSocket transport, allowing prompt input/output, resize, disconnect, and error UI to be exercised without Docker.
-3. Live mode connects to `/api/terminal/:id`. The server resolves the OSHub ID with `findEnvironmentContainer(id)`, checks the container state and approved template, then starts the matching program: Python opens `>>>`, Node.js opens `>`, and Ubuntu, Debian, and Arch open Bash.
-4. The server creates an interactive Docker `exec` session with a TTY, bridges data, and applies terminal resize messages. Docker credentials and internal container IDs remain server-side.
-5. Closing the browser connection closes only the exec stream. It does not stop, restart, or delete the lab. Missing or stopped labs return a structured terminal error; a process exit returns its exit code when available.
+2. The browser connects to `/api/terminal/:id`. The server resolves the OSHub ID with `findEnvironmentContainer(id)`, checks the container state and approved template, then starts the matching program: Python opens `>>>`, Node.js opens `>`, and Ubuntu, Debian, and Arch open Bash.
+3. The server creates an interactive Docker `exec` session with a TTY, bridges data, and applies terminal resize messages. Docker credentials and internal container IDs remain server-side.
+4. Closing the browser connection closes only the exec stream. It does not stop, restart, or delete the lab. Missing or stopped labs return a structured terminal error; a process exit returns its exit code when available.
 
 The live endpoint uses JSON text frames:
 
@@ -95,6 +94,12 @@ The route is loopback-only during development. Before remote access, authenticat
 The terminal module exposes `onTerminalActivity(event)` as an injectable callback; it does not depend on the automation module. Events contain the OSHub `labId`, a server-generated Unix timestamp in milliseconds, and a reason (`session_opened` or `terminal_input`). A successful terminal session emits `session_opened` immediately. Non-empty user input emits `terminal_input` no more than once every 12 seconds per lab, using an injectable clock for deterministic tests.
 
 Terminal output, resize messages, WebSocket heartbeats, and close/disconnect events do not count as activity. The existing `.env.example` sets `OSHUB_INACTIVITY_TIMEOUT_MINUTES=30`, within the agreed 15–30 minute range. Genta's idle-shutdown work can consume the callback and stop an expired lab through the existing lifecycle operation; the scheduler and persistence of activity timestamps are not part of the terminal module.
+
+### Lab monitoring
+
+The selected running lab opens a read-only WebSocket at `/api/monitoring/:id`. The server uses the same label-based lookup as the lifecycle API and reads sequential, non-streaming Docker stats snapshots with a two-second pause between requests. It sends a JSON `sample` with a Unix timestamp in milliseconds, CPU usage in cores, RAM working set in MiB, and the cgroup PID count (processes and threads). Unavailable measurements are `null`. The socket sends `stopped`, `missing`, or `error` and closes when sampling cannot continue. The terminal and monitoring routes share the loopback WebSocket upgrade checks.
+
+The client keeps up to 30 samples per selected running lab and displays the configured CPU, RAM, and PID limits from the lifecycle API.
 
 ## Team module boundaries
 

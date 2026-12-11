@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { highlightTerminalInput } from './terminalHighlight.js';
+import { LabMonitor } from './features/monitoring/LabMonitor.js';
 
 type Environment = {
   id: string;
@@ -30,7 +31,6 @@ type TerminalTransport = {
   onError: (() => void) | null;
   send: (message: ClientMessage) => void;
   close: () => void;
-  simulateFailure?: () => void;
 };
 
 const templateNames: Record<string, string> = {
@@ -40,14 +40,6 @@ const templateNames: Record<string, string> = {
   debian: 'Debian 12',
   arch: 'Arch Linux',
 };
-
-const mockEnvironments: Environment[] = [
-  { id: '00000000-0000-4000-8000-000000000001', template: 'ubuntu', status: 'running', limits: { cpuCores: 0.5, memoryMiB: 256, pids: 64 } },
-  { id: '00000000-0000-4000-8000-000000000002', template: 'python', status: 'running', limits: { cpuCores: 0.5, memoryMiB: 256, pids: 64 } },
-  { id: '00000000-0000-4000-8000-000000000003', template: 'nodejs', status: 'running', limits: { cpuCores: 0.5, memoryMiB: 256, pids: 64 } },
-];
-
-const mockTemplates: TemplateOption[] = Object.entries(templateNames).map(([id, name]) => ({ id, name }));
 
 function createLiveTransport(environmentId: string): TerminalTransport {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -81,98 +73,13 @@ function createLiveTransport(environmentId: string): TerminalTransport {
   return transport;
 }
 
-class MockTransport implements TerminalTransport {
-  isOpen = false;
-  onMessage: ((message: ServerMessage) => void) | null = null;
-  onClose: (() => void) | null = null;
-  onError: (() => void) | null = null;
-  private line = '';
-  private closed = false;
-  private readonly prompt: string;
-
-  constructor(template: string) {
-    this.prompt = template === 'python' ? '>>> ' : template === 'nodejs' ? '> ' : '$ ';
-    window.setTimeout(() => {
-      if (this.closed) return;
-      this.isOpen = true;
-      this.onMessage?.({ type: 'ready' });
-      this.output(this.prompt);
-    }, 120);
-  }
-
-  send(message: ClientMessage) {
-    if (!this.isOpen || message.type !== 'input') return;
-
-    for (const character of message.data) {
-      if (character === '\r') {
-        this.output('\r\n');
-        this.runLine();
-        this.output(this.prompt);
-      } else if (character === '\u007f') {
-        if (this.line.length > 0) {
-          this.line = this.line.slice(0, -1);
-          this.output('\b \b');
-        }
-      } else if (character === '\u0003') {
-        this.line = '';
-        this.output('^C\r\n' + this.prompt);
-      } else if (character >= ' ') {
-        this.line += character;
-        this.output(character);
-      }
-    }
-  }
-
-  close() {
-    if (this.closed) return;
-    this.closed = true;
-    this.isOpen = false;
-    this.onClose?.();
-  }
-
-  simulateFailure() {
-    if (this.closed) return;
-    this.closed = true;
-    this.isOpen = false;
-    this.onMessage?.({ type: 'error', code: 'MOCK_FAILURE', message: 'Simulated terminal failure.' });
-    this.onClose?.();
-  }
-
-  private output(data: string) {
-    this.onMessage?.({ type: 'output', data });
-  }
-
-  private runLine() {
-    const line = this.line.trim();
-    const quotedValue = line.match(/^[\w.]+\((['"])(.*?)\1\)$/)?.[2];
-
-    if (this.prompt === '>>> ' && line.startsWith('print(')) {
-      this.output(`${quotedValue ?? ''}\r\n`);
-    } else if (this.prompt === '> ' && line.startsWith('console.log(')) {
-      this.output(`${quotedValue ?? ''}\r\n`);
-    } else if (this.prompt === '$ ' && line.startsWith('echo ')) {
-      this.output(`${line.slice(5).replace(/^['"]|['"]$/g, '')}\r\n`);
-    } else if (line === 'clear') {
-      this.output('\u001b[2J\u001b[H');
-    } else if (line.length > 0) {
-      this.output(`mock: ${line}\r\n`);
-    }
-
-    this.line = '';
-  }
-}
-
-function createMockTransport(template: string) {
-  return new MockTransport(template);
-}
-
 function TerminalApp() {
   const terminalHost = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal | null>(null);
   const fitAddon = useRef<FitAddon | null>(null);
   const transport = useRef<TerminalTransport | null>(null);
   const [environments, setEnvironments] = useState<Environment[]>([]);
-  const [templates, setTemplates] = useState<TemplateOption[]>(mockTemplates);
+  const [templates, setTemplates] = useState<TemplateOption[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [createTemplate, setCreateTemplate] = useState('ubuntu');
   const [connection, setConnection] = useState('disconnected');
@@ -180,19 +87,10 @@ function TerminalApp() {
   const [actionError, setActionError] = useState('');
   const [pendingAction, setPendingAction] = useState('');
   const [terminalSessionKey, setTerminalSessionKey] = useState(0);
-  const mockMode = new URLSearchParams(window.location.search).get('mock') === '1';
   const selected = environments.find((environment) => environment.id === selectedId);
   const isRunning = selected?.status === 'running';
 
   useEffect(() => {
-    if (mockMode) {
-      setEnvironments((current) => current.length > 0 ? current : mockEnvironments);
-      setTemplates(mockTemplates);
-      setSelectedId((current) => current || mockEnvironments[0].id);
-      setLoadError('');
-      return;
-    }
-
     let active = true;
 
     const refresh = async () => {
@@ -209,7 +107,7 @@ function TerminalApp() {
         setLoadError('');
         setSelectedId((current) => current || records.find((item) => item.status === 'running')?.id || '');
       } catch {
-        if (active) setLoadError('Start the OSHub server to load labs.');
+        if (active) setLoadError('Could not load labs. Check that the OSHub server and Docker are running.');
       }
     };
 
@@ -219,7 +117,7 @@ function TerminalApp() {
       active = false;
       window.clearInterval(interval);
     };
-  }, [mockMode]);
+  }, []);
 
   useEffect(() => {
     const host = terminalHost.current;
@@ -313,7 +211,7 @@ function TerminalApp() {
 
     setConnection('connecting');
     const activeTerminal = terminal.current;
-    const session = mockMode ? createMockTransport(selected.template) : createLiveTransport(selected.id);
+    const session = createLiveTransport(selected.id);
     transport.current = session;
 
     session.onMessage = (message) => {
@@ -352,11 +250,9 @@ function TerminalApp() {
       session.close();
       if (transport.current === session) transport.current = null;
     };
-  }, [selectedId, selected?.status, selected?.template, mockMode, terminalSessionKey]);
+  }, [selectedId, selected?.status, selected?.template, terminalSessionKey]);
 
   const refreshEnvironments = async () => {
-    if (mockMode) return;
-
     try {
       const response = await fetch('/api/environments');
       if (!response.ok) throw new Error();
@@ -364,7 +260,7 @@ function TerminalApp() {
       setEnvironments(records);
       setLoadError('');
     } catch {
-      setLoadError('Start the OSHub server to load labs.');
+      setLoadError('Could not load labs. Check that the OSHub server and Docker are running.');
     }
   };
 
@@ -372,27 +268,16 @@ function TerminalApp() {
     setPendingAction('create');
     setActionError('');
     try {
-      let environment: Environment;
-      if (mockMode) {
-        environment = {
-          id: crypto.randomUUID(),
-          template: createTemplate,
-          status: 'created',
-          limits: { cpuCores: 0.5, memoryMiB: 256, pids: 64 },
-        };
-      } else {
-        const response = await fetch('/api/environments', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ template: createTemplate }),
-        });
-        if (!response.ok) {
-          const result = await response.json().catch(() => undefined);
-          throw new Error(result?.error ?? 'Could not create the lab.');
-        }
-        environment = (await response.json()) as Environment;
+      const response = await fetch('/api/environments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ template: createTemplate }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => undefined);
+        throw new Error(result?.error ?? 'Could not create the lab.');
       }
-
+      const environment = (await response.json()) as Environment;
       setEnvironments((current) => [environment, ...current]);
       setSelectedId(environment.id);
     } catch (error) {
@@ -409,19 +294,6 @@ function TerminalApp() {
     setPendingAction(action);
     setActionError('');
     try {
-      if (mockMode) {
-        if (action === 'delete') {
-          setEnvironments((current) => current.filter((environment) => environment.id !== selected.id));
-          setSelectedId('');
-        } else {
-          const status = action === 'start' || action === 'restart' ? 'running' : 'exited';
-          setEnvironments((current) => current.map((environment) => (
-            environment.id === selected.id ? { ...environment, status } : environment
-          )));
-        }
-        return;
-      }
-
       const response = await fetch(`/api/environments/${selected.id}${action === 'delete' ? '' : `/${action}`}`, {
         method: action === 'delete' ? 'DELETE' : 'POST',
       });
@@ -458,7 +330,6 @@ function TerminalApp() {
         <span className="product-label">VIRTUAL LABS <span>/</span> TERMINAL</span>
         <div className="topbar-right">
           <span className="local-indicator"><span />LOCAL SESSION</span>
-          {mockMode && <span className="mode-badge">MOCK MODE</span>}
         </div>
       </header>
 
@@ -502,7 +373,7 @@ function TerminalApp() {
               {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
             </select>
           </label>
-          <button className="primary-button" type="button" disabled={pendingAction !== ''} onClick={() => void createLab()}>
+          <button className="primary-button" type="button" disabled={templates.length === 0 || pendingAction !== ''} onClick={() => void createLab()}>
             {pendingAction === 'create' ? 'Creating…' : 'Create lab'}
           </button>
           <div className="lifecycle-actions" aria-label="Selected lab actions">
@@ -527,7 +398,6 @@ function TerminalApp() {
             </div>
             <div className="terminal-controls">
               <span className={`connection-state state-${connection}`}><i />{connection.toUpperCase()}</span>
-              {mockMode && <button className="quiet-button compact" type="button" onClick={() => transport.current?.simulateFailure?.()}>Simulate error</button>}
               {selected && isRunning && connection !== 'connected' && connection !== 'connecting' && (
                 <button className="quiet-button compact" type="button" onClick={() => setTerminalSessionKey((current) => current + 1)}>Reconnect</button>
               )}
@@ -541,12 +411,9 @@ function TerminalApp() {
           </div>
         </section>
 
-        {mockMode && (
-          <div className="mock-tools" aria-label="Mock terminal controls">
-            <span>MOCK TRANSPORT</span>
-            <span>Try Python <code>print("Hello, world!")</code> or Node.js <code>console.log("Hello World")</code></span>
-            <button type="button" className="quiet-button compact" onClick={disconnect}>Simulate disconnect</button>
-          </div>
+        {selected && (
+          <LabMonitor key={`${selected.id}:${isRunning}`} id={selected.id} running={isRunning}
+            limits={selected.limits} />
         )}
       </section>
 

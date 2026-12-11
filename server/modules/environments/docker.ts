@@ -8,7 +8,8 @@ const idLabel = 'oshub.environment-id';
 const idPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
 function getDocker() {
-  docker ??= new Docker({ socketPath: process.env.OSHUB_DOCKER_SOCKET_PATH || '/var/run/docker.sock' });
+  const defaultSocketPath = process.platform === 'win32' ? '//./pipe/dockerDesktopLinuxEngine' : '/var/run/docker.sock';
+  docker ??= new Docker({ socketPath: process.env.OSHUB_DOCKER_SOCKET_PATH || defaultSocketPath });
   return docker;
 }
 
