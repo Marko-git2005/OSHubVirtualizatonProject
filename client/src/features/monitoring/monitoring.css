@@ -1,0 +1,17 @@
+.lab-monitor {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #c7d2ca;
+  background: #f3f7f2;
+}
+
+.monitor-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.monitor-heading h2 { margin: 0; font-size: 16px; }
+.monitor-heading span, .usage-chart small { color: #52645a; font-size: 12px; }
+.monitor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; }
+.usage-chart { padding: 12px; border: 1px solid #d0dbd2; background: #fff; }
+.usage-chart h3 { margin: 0; font-size: 13px; }
+.usage-value { margin: 6px 0; font: 600 16px ui-monospace, monospace; }
+.usage-history { height: 64px; margin: 8px 0; display: flex; align-items: end; gap: 2px; position: relative; background: #eef4ee; }
+.usage-history span { width: calc(100% / 30); background: #2b755c; }
+.usage-limit-line { position: absolute; inset-inline: 0; border-top: 1px dashed #59685d; }

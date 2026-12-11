@@ -128,3 +128,9 @@ An AI assistant helped propose the architecture, repository layout, security che
 - Ran npm.cmd test, npm.cmd run typecheck, npm.cmd run build, and node server/modules/monitoring/smoke.mjs http://127.0.0.1:5173. The smoke test verified repeated live Docker samples through Vite, simultaneous terminal connectivity, and stopped and missing lab responses. The build reported a bundle size warning. Browser inspection was blocked by the unavailable browser access host.
 
 - Recorded the agreement with Marko to keep resource limits fixed. Extended the monitoring smoke test to check the configured values and verify that metrics resume after a stopped lab starts again. The smoke test passed through Vite.
+
+## 2026-12-11 · Bojan — Verify the Docker-backed dashboard and remove mock mode
+
+- Restarted Docker Desktop and reran the monitoring smoke test through Vite. It verified live metrics, fixed limits, simultaneous terminal access, and stopped, restarted, and missing labs.
+- With AI assistance, removed the mock terminal transport, synthetic labs and metrics, and simulation controls. Updated the setup and handoff documentation for the Docker-backed dashboard.
+- Passed `npm.cmd test`, `npm.cmd run typecheck`, `npm.cmd run build`, `node server/modules/monitoring/smoke.mjs http://127.0.0.1:5173`, and `node server/modules/environments/smoke.mjs`. Vite reported a bundle size warning.

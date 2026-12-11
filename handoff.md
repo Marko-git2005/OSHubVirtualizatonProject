@@ -4,7 +4,7 @@ OSHub is our virtual Linux lab for the IVCS course. The first browser demo is **
 
 ## Where to start
 
-The lifecycle API, approved templates, smoke test, local browser tester, React terminal UI, and lifecycle controls are available on the repository. The lifecycle implementation has passed Docker smoke tests. Everyone can develop with mock data or use the shared API baseline.
+The lifecycle API, approved templates, smoke test, local browser tester, React terminal UI, and lifecycle controls are available on the repository. The lifecycle implementation has passed Docker smoke tests.
 
 - [AGENTS.md](AGENTS.md) has the shared repository instructions and current technical handoff.
 - [Backend README](server/README.md) has the full API walkthrough and image pull commands.
@@ -22,7 +22,7 @@ npm run dev
 npm run dev:client
 ```
 
-Leave both processes running. Open `http://127.0.0.1:5173/` for the environment hub or `/?mock=1` for synthetic labs. The [local lifecycle tester](http://127.0.0.1:3001/api/environments/test) remains available. Run the following in a second terminal; if the backend uses another port, substitute it.
+Leave both processes running. Open `http://127.0.0.1:5173/` for the environment hub. The [local lifecycle tester](http://127.0.0.1:3001/api/environments/test) remains available. Run the following in a second terminal; if the backend uses another port, substitute it.
 
 ```bash
 curl -i http://127.0.0.1:3001/api/health
@@ -57,15 +57,15 @@ Pass the OSHub lab `id` between UI features. Backend modules can use `findEnviro
 
 ### Dona (`dona`) — Browser terminal
 
-- The xterm.js panel, mock mode, and live WebSocket bridge are implemented.
+- The xterm.js panel and live WebSocket bridge are implemented.
 - The backend resolves the selected running lab through `findEnvironmentContainer(id)` and uses the approved template. Ubuntu, Debian, and Arch open Bash. Python opens `>>>`, and Node.js opens `>`.
 - Verified typing, output, resizing, disconnects, stopped-lab errors, Python `print("Hello, world!")`, and Node.js `console.log("Hello World")`. Closing a terminal leaves the lab running.
 
 ### Bojan (`bojan`) — Monitoring and limits
 
-- Build CPU and RAM charts with sample data while the lifecycle PR is in review. Use `cpuCores` and `memoryMiB` when showing the configured limits. Keep live usage distinct from the configured limits.
-- Connect to Docker stats once the lifecycle API is available. This does not depend on the browser terminal. Check how the charts behave when a lab stops or disappears.
-- Coordinate any editable resource limits with Marko. Agree on allowed ranges and whether a change takes effect immediately or only for a new lab before adding controls.
+- The monitoring panel shows CPU and RAM charts, current process/thread count, and configured limits from the lifecycle API.
+- Live charts use Docker stats over `/api/monitoring/:id` independently of the terminal. The panel clears history when the selected lab changes or stops. The monitoring smoke test covers running, stopped, and missing labs.
+- Bojan and Marko agreed to keep CPU, RAM, and process limits fixed. The monitoring panel displays them as read-only values.
 
 ### Genta (`genta`) — Templates, automation, and storage
 
@@ -76,7 +76,7 @@ Pass the OSHub lab `id` between UI features. Backend modules can use `findEnviro
 ## Work in parallel and integrate in order
 
 1. **Agree on shared files.** Pick one person to initialize React and Vite, then put each UI feature in its own folder. Agree on how the shared UI passes the selected lab ID. Coordinate edits to `server/app.ts`, `package.json`, and `package-lock.json`.
-2. **Develop independently.** Dona uses a mock socket, Bojan uses sample metrics, and Genta uses fake timestamps or disposable storage. Open small PRs for review as pieces are ready.
+2. **Develop independently.** Open small PRs for review as pieces are ready.
 3. **Merge the lifecycle first.** Once it's on `main`, update each feature branch from `origin/main`. Terminal and live monitoring can then integrate independently, in either order.
 4. **Connect automation after its inputs exist.** Idle shutdown needs a stop operation and activity tracking. Backup and restore need persistent storage. Keep those dependencies separate so either track can progress independently.
 

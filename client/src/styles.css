@@ -66,7 +66,7 @@ button, a, select { -webkit-tap-highlight-color: transparent; }
 }
 
 .topbar-divider { width: 1px; height: 23px; margin: 0 19px; background: var(--line); }
-.product-label, .eyebrow, .picker-label, .local-indicator, .mode-badge, .page-footer, .mock-tools > span:first-child {
+.product-label, .eyebrow, .picker-label, .local-indicator, .page-footer {
   font-family: 'DM Mono', ui-monospace, monospace;
   font-size: 10px;
   letter-spacing: 0;
@@ -76,7 +76,6 @@ button, a, select { -webkit-tap-highlight-color: transparent; }
 .topbar-right { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 .local-indicator { display: inline-flex; align-items: center; gap: 7px; color: #526359; }
 .local-indicator > span { width: 7px; height: 7px; border-radius: 50%; background: #58a178; box-shadow: 0 0 0 3px #58a17820; }
-.mode-badge { padding: 6px 8px; border: 1px solid #cf9a43; color: #835c1f; }
 
 .workspace { width: min(1120px, 89.6%); margin: 0 auto; padding: 46px 0 52px; flex: 1; }
 .workspace-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 28px; }
@@ -152,10 +151,6 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 700; }
 .terminal-screen .xterm { height: 100%; }
 .terminal-screen .xterm-viewport { scrollbar-color: #46564a #101513; }
 .terminal-footer { display: flex; min-height: 33px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; border-top: 1px solid #29352e; color: #839188; font: 9px 'DM Mono', ui-monospace, monospace; }
-.mock-tools { display: flex; align-items: center; gap: 12px; padding-top: 12px; color: #617166; font-size: 11px; }
-.mock-tools > span:first-child { color: #8b6a34; }
-.mock-tools code { padding: 2px 4px; background: #d9e3da; color: #355a45; font: 10px 'DM Mono', ui-monospace, monospace; }
-.mock-tools .quiet-button { margin-left: auto; }
 
 .page-footer { display: flex; justify-content: space-between; padding: 15px 5.2%; border-top: 1px solid rgba(23, 35, 29, 0.11); color: #738178; }
 .footer-separator { padding: 0 5px; color: #a4b0a7; }
@@ -188,8 +183,6 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 700; }
   .terminal-screen { height: 55vh; min-height: 300px; padding: 12px 10px; }
   .terminal-screen .xterm { font-size: 12px; }
   .terminal-footer { padding: 0 10px; font-size: 8px; }
-  .mock-tools { flex-wrap: wrap; font-size: 10px; }
-  .mock-tools .quiet-button { margin-left: 0; }
   .page-footer { padding: 13px 5%; font-size: 8px; }
 }
 
