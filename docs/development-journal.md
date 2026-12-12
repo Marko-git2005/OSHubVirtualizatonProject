@@ -11,6 +11,7 @@ This journal records architectural decisions, commands, tests, problems, and AI 
 - Reworked the client into a cyber-operations interface and added a dependency-free OSHub circuit-terminal SVG logo.
 - Added a multi-stage production Dockerfile and hardened Compose service: non-root UID 1000, read-only root filesystem, dropped capabilities, loopback-only host binding, backup mount, and numeric Docker socket group. Built `oshub:latest`; verified health, SPA fallback, security headers, and Docker socket access.
 - Passed `npm test`, `npm run typecheck`, `npm run build`, `docker compose --profile deployment config --quiet`, and `git diff --check`. Vite continues to report a non-blocking bundle-size warning.
+- After deployment review, removed email confirmation and self-service forgotten-password/reset screens by project choice. Registration now creates an immediately usable Supabase session; password recovery requires manual account support through the Supabase dashboard.
 
 ## 2026-12-10 – Highlighted command input
 

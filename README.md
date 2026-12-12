@@ -61,7 +61,7 @@ npm run dev
 npm run dev:client
 ```
 
-Open `http://127.0.0.1:5173/`, register or sign in, and confirm the email when required. The protected command deck can create a lab from an approved template, start it, open its terminal, then stop or delete it. Restart is available for running labs; deletion requires a stopped lab and confirmation.
+Open `http://127.0.0.1:5173/` and register or sign in. The protected command deck can create a lab from an approved template, start it, open its terminal, then stop or delete it. Restart is available for running labs; deletion requires a stopped lab and confirmation. Email ownership verification and self-service password recovery are intentionally disabled for this course deployment.
 
 In a third terminal, the API health check is:
 
