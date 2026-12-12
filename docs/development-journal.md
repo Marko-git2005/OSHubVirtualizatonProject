@@ -134,3 +134,25 @@ An AI assistant helped propose the architecture, repository layout, security che
 - Restarted Docker Desktop and reran the monitoring smoke test through Vite. It verified live metrics, fixed limits, simultaneous terminal access, and stopped, restarted, and missing labs.
 - With AI assistance, removed the mock terminal transport, synthetic labs and metrics, and simulation controls. Updated the setup and handoff documentation for the Docker-backed dashboard.
 - Passed `npm.cmd test`, `npm.cmd run typecheck`, `npm.cmd run build`, `node server/modules/monitoring/smoke.mjs http://127.0.0.1:5173`, and `node server/modules/environments/smoke.mjs`. Vite reported a bundle size warning.
+
+
+## 2026-12-11 / 12 · Genta — Implement idle shutdown
+
+- With AI assistance, added `server/modules/automation/idle.ts`, which records the latest terminal activity per lab, and `idle-shutdown.ts`, which checks running labs once a minute and stops labs idle for `OSHUB_INACTIVITY_TIMEOUT_MINUTES` through Docker's stop operation. `server/index.ts` connects Dona's `onTerminalActivity` callback. A running lab without terminal activity starts its idle time when the check first sees it. Activity times are kept in memory, so restarting Express gives running labs a fresh timer.
+- Added fake-time tests in `test/idle-tracker.test.mjs` to `npm test`. Verified live with a 1-minute timeout: an unused lab stopped by itself, a lab receiving input every 20–30 seconds stayed running for four minutes, and it stopped after the input ended.
+
+## 2026-12-12 · Genta — Add the Java template
+
+- With AI assistance, added Java 21 (`eclipse-temurin:21-jdk`) to the approved catalog. Java labs open `jshell --execution local`, which runs in a single JVM. Under the shared limits, a Java lab used about 176 MiB of 256 MiB RAM and 20 of 64 PIDs.
+- Verified `System.out.println("Hello World")` directly at the `jshell>` prompt in the browser. `node server/modules/environments/smoke.mjs http://127.0.0.1:3001 java` passed.
+
+## 2026-12-12 · Genta — Persistent lab storage
+
+- With AI assistance, gave each new lab a named volume, `oshub-<id>-files`, mounted at `/tmp`, the lab's existing home and working directory. Docker copies the image's `/tmp` permissions into the empty volume, so UID 1000 can write to it. Deleting a lab removes its volume.
+- Verified that a file survived removing the container and was readable from a new container using the same volume. The environment and monitoring smoke tests passed and left no OSHub volumes behind.
+
+## 2026-12-12 · Genta — Backup and restore
+
+- With AI assistance, added backup and restore at `/api/backups/:id` and a **Backups** panel. A backup is a tar archive of `/tmp` from Docker's archive API, saved in the ignored `backups/` folder as `<lab id>-<timestamp>.tar`. Restore copies the archive back into the lab: files with the same names are replaced, and newer files are kept. Restore accepts only existing backups of the same lab. No host directory is mounted into labs.
+- Added `node server/modules/storage/smoke.mjs`. It writes a file through the terminal, backs it up, changes it, rejects unsafe and foreign backup names, restores it, then removes its lab and backup files.
+- Passed `npm test`, `npm run typecheck`, `npm run build`, and the environment (`ubuntu` and `java`), monitoring, and storage smoke tests. Vite reported a bundle size warning.

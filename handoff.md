@@ -42,9 +42,12 @@ The smoke test creates and cleans up a temporary Ubuntu lab. To test another tem
 | `POST /api/environments/:id/start` | Starts the lab |
 | `POST /api/environments/:id/restart` | Restarts the lab in the same container |
 | `POST /api/environments/:id/stop` | Stops the lab, which then reports `exited` |
-| `DELETE /api/environments/:id` | Removes a stopped lab |
+| `DELETE /api/environments/:id` | Removes a stopped lab and its files volume |
+| `GET /api/backups/:id` | Lists the lab's backups, newest first |
+| `POST /api/backups/:id` | Backs up the lab's `/tmp` folder and returns it with HTTP 201 |
+| `POST /api/backups/:id/restore` with `{"name":"..."}` | Restores one of the lab's backups |
 
-Start, stop, restart, and delete return HTTP 204 on success. Handle 404 for a missing lab and 409 for a conflict such as deleting a running lab. The lab response includes `id`, `template`, `status`, and `limits` with `cpuCores`, `memoryMiB`, and `pids`. The current limits are 0.5 CPU cores, 256 MiB RAM, and 64 processes.
+Start, stop, restart, delete, and backup restore return HTTP 204 on success. Handle 404 for a missing lab or backup and 409 for a conflict such as deleting a running lab. The lab response includes `id`, `template`, `status`, and `limits` with `cpuCores`, `memoryMiB`, and `pids`. The current limits are 0.5 CPU cores, 256 MiB RAM, and 64 processes.
 
 Pass the OSHub lab `id` between UI features. Backend modules can use `findEnvironmentContainer(id)` in [server/modules/environments/docker.ts](server/modules/environments/docker.ts). Docker labels connect OSHub IDs to containers, and Docker supplies the current state. Keep Docker's internal IDs and socket on the backend.
 
@@ -69,9 +72,9 @@ Pass the OSHub lab `id` between UI features. Backend modules can use `findEnviro
 
 ### Genta (`genta`) — Templates, automation, and storage
 
-- Own future edits to [the approved template catalog](server/templates/catalog.ts). Ubuntu, Python, Node.js, Debian, and Arch are already available. Verify any new image against the shared lifecycle and restrictions.
-- Consume Dona's `onTerminalActivity` events for idle tracking: successful terminal sessions emit `session_opened`, and non-empty input emits `terminal_input` at most once every 12 seconds per lab. Output, resize, heartbeat, and close events do not count. Use the existing 30-minute `OSHUB_INACTIVITY_TIMEOUT_MINUTES` setting and fake timestamps to test deadline handling; stop expired labs through the lifecycle API and confirm active labs remain running.
-- Define where users' files live and introduce Docker named volumes. Verify data survives container replacement before implementing backup and restore. Test restore using disposable lab data.
+- The approved catalog has Ubuntu, Python, Node.js, Java, Debian, and Arch. Java labs use `eclipse-temurin:21-jdk` and open `jshell --execution local`, which fits the shared limits. Verify any new image against the shared lifecycle and restrictions.
+- Idle shutdown consumes Dona's `onTerminalActivity` events and checks running labs once a minute. Labs with no activity for `OSHUB_INACTIVITY_TIMEOUT_MINUTES` (default 30) are stopped through Docker's stop operation, and active labs keep running. `npm test` covers the deadline rules with fake timestamps.
+- Each lab keeps `/tmp`, its home folder, in a named volume, `oshub-<id>-files`, that survives container replacement and is deleted with the lab. The **Backups** panel and `/api/backups/:id` save `/tmp` to the ignored `backups/` folder and restore it. `node server/modules/storage/smoke.mjs` covers backup, restore, and rejected backup names.
 
 ## Work in parallel and integrate in order
 
