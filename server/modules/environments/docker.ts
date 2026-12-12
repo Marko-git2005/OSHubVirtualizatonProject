@@ -17,6 +17,10 @@ function view(id: string, status: string, template: LabTemplate) {
   return { id, template: template.id, status, limits: template.limits };
 }
 
+function volumeName(id: string) {
+  return `oshub-${id}-files`;
+}
+
 async function findLabs(id?: string) {
   const label = [templateLabel];
   if (id) label.push(`${idLabel}=${id}`);
@@ -47,26 +51,42 @@ export async function createEnvironment(template: LabTemplate) {
   const id = randomUUID();
   const { limits } = template;
   const memory = limits.memoryMiB * 1024 ** 2;
+  const files = volumeName(id);
+  await getDocker().createVolume({ Name: files, Labels: { [idLabel]: id } });
 
-  await getDocker().createContainer({
-    name: `oshub-${id}`,
-    Image: template.image,
-    Cmd: ['sleep', 'infinity'],
-    User: '1000:1000',
-    WorkingDir: '/tmp',
-    Env: ['HOME=/tmp'],
-    Labels: { [templateLabel]: template.id, [idLabel]: id },
-    HostConfig: {
-      Privileged: false,
-      NetworkMode: 'none',
-      CapDrop: ['ALL'],
-      SecurityOpt: ['no-new-privileges:true'],
-      NanoCpus: limits.cpuCores * 1_000_000_000,
-      Memory: memory,
-      MemorySwap: memory,
-      PidsLimit: limits.pids,
-    },
-  });
+  try {
+    await getDocker().createContainer({
+      name: `oshub-${id}`,
+      Image: template.image,
+      Cmd: ['sleep', 'infinity'],
+      User: '1000:1000',
+      WorkingDir: '/tmp',
+      Env: ['HOME=/tmp'],
+      Labels: { [templateLabel]: template.id, [idLabel]: id },
+      HostConfig: {
+        Privileged: false,
+        NetworkMode: 'none',
+        CapDrop: ['ALL'],
+        SecurityOpt: ['no-new-privileges:true'],
+        NanoCpus: limits.cpuCores * 1_000_000_000,
+        Memory: memory,
+        MemorySwap: memory,
+        PidsLimit: limits.pids,
+        Mounts: [{ Type: 'volume', Source: files, Target: '/tmp' }],
+      },
+    });
+  } catch (error) {
+    await getDocker().getVolume(files).remove().catch(() => {});
+    throw error;
+  }
 
   return view(id, 'created', template);
+}
+
+export async function deleteEnvironmentFiles(id: string) {
+  try {
+    await getDocker().getVolume(volumeName(id)).remove();
+  } catch (error) {
+    if (!(error instanceof Error && 'statusCode' in error && error.statusCode === 404)) throw error;
+  }
 }
