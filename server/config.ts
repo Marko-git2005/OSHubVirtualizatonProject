@@ -13,5 +13,12 @@ export function loadConfig() {
     throw new Error('OSHUB_SERVER_PORT must be a whole number from 1 to 65535.');
   }
 
-  return { host: '127.0.0.1', port };
+  const rawIdleMinutes = process.env.OSHUB_INACTIVITY_TIMEOUT_MINUTES ?? '30';
+  const idleMinutes = Number(rawIdleMinutes);
+
+  if (!/^\d+$/.test(rawIdleMinutes) || idleMinutes < 1 || idleMinutes > 1440) {
+    throw new Error('OSHUB_INACTIVITY_TIMEOUT_MINUTES must be a whole number from 1 to 1440.');
+  }
+
+  return { host: '127.0.0.1', port, idleTimeoutMs: idleMinutes * 60 * 1000 };
 }

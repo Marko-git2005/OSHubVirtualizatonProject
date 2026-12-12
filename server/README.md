@@ -17,6 +17,7 @@ Start Docker, confirm your local user can run `docker info`, and pull the templa
 | `ubuntu` | `ubuntu:24.04` | `cat /etc/os-release` |
 | `python` | `python:3.13-slim-bookworm` | `python --version` |
 | `nodejs` | `node:24-bookworm-slim` | `node --version` |
+| `java` | `eclipse-temurin:21-jdk` | `java --version` |
 | `debian` | `debian:bookworm-slim` | `cat /etc/os-release` |
 | `arch` | `archlinux:base` | `cat /etc/os-release` |
 
@@ -47,6 +48,22 @@ If Docker returns a permission or daemon error, check `docker info` with the sam
 Connect from the local browser to `/api/monitoring/:id` using the OSHub lab ID. The WebSocket emits `{type: "sample", timestamp, cpuCores, memoryMiB, pids}` while the lab runs. CPU cores represent average usage over Docker's sample interval. RAM is the working set and PIDs count processes and threads. The lifecycle response supplies the configured limits. Unavailable fields are `null`. The messages `{type: "stopped"}`, `{type: "missing"}`, and `{type: "error"}` precede WebSocket close codes 4409, 4404, and 1011, respectively.
 
 With the local API running and Ubuntu pulled, run `node server/modules/monitoring/smoke.mjs`. The script creates a temporary lab and verifies real samples, terminal coexistence, stop handling, and missing lab handling. Pass `http://127.0.0.1:5173` to test through a running Vite proxy.
+
+## Idle shutdown
+
+`index.ts` passes the terminal's `onTerminalActivity` events to `modules/automation/idle-shutdown.ts`. Once a minute it lists running labs and stops any lab with no terminal activity for `OSHUB_INACTIVITY_TIMEOUT_MINUTES` (default 30, whole minutes from 1 to 1440). A running lab without activity starts its idle time when the check first sees it. Activity times are kept in memory, so restarting Express gives running labs a fresh timer. Set the value to `1` in `.env` and restart the backend for a quick manual test. `npm test` covers the deadline rules with fake timestamps.
+
+## Lab files and backups
+
+Each lab keeps `/tmp`, its home and working folder, in a Docker named volume called `oshub-<id>-files`. The volume survives container replacement and is deleted with the lab. No host directory is mounted into labs.
+
+| Request | Result |
+| --- | --- |
+| `GET /api/backups/:id` | Lists the lab's backups, newest first |
+| `POST /api/backups/:id` | Saves `/tmp` as `backups/<id>-<timestamp>.tar` and returns HTTP 201 with `name`, `createdAt`, and `sizeBytes` |
+| `POST /api/backups/:id/restore` with `{"name":"..."}` | Copies the backup back into `/tmp` and returns HTTP 204 |
+
+Restore replaces files with the same names and keeps newer files. It accepts only existing backups of the same lab and returns 404 otherwise. The `backups/` folder is ignored by Git. With the local API running and Ubuntu pulled, run `node server/modules/storage/smoke.mjs` to verify writing, backup, restore, and rejected backup names.
 
 Dependencies and npm scripts live in the root manifest. Approved images are defined in `server/templates/`.
 

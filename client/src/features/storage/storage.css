@@ -1,0 +1,9 @@
+.lab-backups { margin-top: 16px; padding: 16px; border: 1px solid #c7d2ca; background: #f3f7f2; }
+.backups-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.backups-heading h2 { margin: 0; font-size: 16px; }
+.backups-heading span, .backups-empty { color: #52645a; font-size: 12px; }
+.backups-heading button, .backups-list button { margin-left: auto; }
+.backups-empty { margin: 0; }
+.backups-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.backups-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #d0dbd2; background: #fff; font-size: 13px; }
+.backup-size { color: #52645a; font: 12px ui-monospace, monospace; }

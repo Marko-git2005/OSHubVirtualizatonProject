@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "tsx watch server/index.ts",
     "dev:client": "vite --config client/vite.config.ts",
-    "test": "node --import tsx --test test/terminal-activity.test.mjs",
+    "test": "node --import tsx --test test/terminal-activity.test.mjs test/idle-tracker.test.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p client/tsconfig.json",
     "build": "tsc && vite build --config client/vite.config.ts",
     "start": "node dist/server/index.js"

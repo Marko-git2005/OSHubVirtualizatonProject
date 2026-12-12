@@ -1,5 +1,5 @@
 import { Router, json, type ErrorRequestHandler } from 'express';
-import { createEnvironment, findEnvironmentContainer, listEnvironments } from './docker.js';
+import { createEnvironment, deleteEnvironmentFiles, findEnvironmentContainer, listEnvironments } from './docker.js';
 import { findTemplate, labTemplates } from '../../templates/catalog.js';
 
 export const environmentsRouter = Router();
@@ -82,6 +82,7 @@ environmentsRouter.delete('/:id', async (request, response) => {
   }
 
   await container.remove();
+  await deleteEnvironmentFiles(request.params.id);
   response.status(204).end();
 });
 

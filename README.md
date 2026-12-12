@@ -10,6 +10,8 @@ The lifecycle API creates, lists, starts, stops, restarts, and deletes approved 
 
 Select a running lab to see its CPU and RAM history and current process/thread count in **Lab monitoring**. The panel also shows the configured limits.
 
+Labs keep their files in a Docker named volume and can be backed up and restored from the **Backups** panel. Running labs with no terminal activity for 30 minutes (by default) are stopped automatically. The approved templates are Ubuntu, Python, Node.js, Java, Debian, and Arch.
+
 ## Prerequisites
 
 - Linux host (Ubuntu or Debian recommended)
@@ -85,7 +87,7 @@ Docker access defaults to Docker Desktop's Linux engine named pipe on Windows an
 4. Minimal environment management UI (implemented)
 5. Interactive terminal and first end-to-end local demo (implemented and locally verified)
 6. SQLite metadata (planned) and resource monitoring (implemented)
-7. Persistent files, inactivity automation, backup and restore, and additional templates
+7. Persistent files, inactivity automation, backup and restore, and additional templates (implemented and locally verified)
 8. Authentication, ownership, security hardening, and home-server deployment
 
 The home-server build will package the React frontend and Express backend in one Compose service. The service initially binds to loopback. Enable remote access through an HTTPS reverse proxy after authentication, ownership checks, and verified container isolation are in place.

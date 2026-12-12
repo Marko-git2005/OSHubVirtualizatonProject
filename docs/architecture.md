@@ -2,7 +2,7 @@
 
 ## First demo
 
-One local user creates an environment, opens its browser terminal, runs commands, then stops and deletes the container. Docker labels preserve OSHub IDs and Docker state, so the lifecycle list remains available after Express restarts. SQLite and named lab volumes follow later stages.
+One local user creates an environment, opens its browser terminal, runs commands, then stops and deletes the container. Docker labels preserve OSHub IDs and Docker state, so the lifecycle list remains available after Express restarts. Each lab keeps its files in a named volume; SQLite follows a later stage.
 
 CPU, memory, process, and network restrictions apply from the first container. Start labs with networking disabled and use the local Docker socket for terminal access.
 
@@ -93,13 +93,20 @@ The route is loopback-only during development. Before remote access, authenticat
 
 The terminal module exposes `onTerminalActivity(event)` as an injectable callback; it does not depend on the automation module. Events contain the OSHub `labId`, a server-generated Unix timestamp in milliseconds, and a reason (`session_opened` or `terminal_input`). A successful terminal session emits `session_opened` immediately. Non-empty user input emits `terminal_input` no more than once every 12 seconds per lab, using an injectable clock for deterministic tests.
 
-Terminal output, resize messages, WebSocket heartbeats, and close/disconnect events do not count as activity. The existing `.env.example` sets `OSHUB_INACTIVITY_TIMEOUT_MINUTES=30`, within the agreed 15–30 minute range. Genta's idle-shutdown work can consume the callback and stop an expired lab through the existing lifecycle operation; the scheduler and persistence of activity timestamps are not part of the terminal module.
+Terminal output, resize messages, WebSocket heartbeats, and close/disconnect events do not count as activity. The existing `.env.example` sets `OSHUB_INACTIVITY_TIMEOUT_MINUTES=30`, within the agreed 15–30 minute range; values down to 1 minute are accepted for quick manual tests. The automation module in `server/modules/automation/` consumes the callback in `server/index.ts`, checks running labs once a minute, and stops expired labs through Docker's stop operation. Activity timestamps are kept in memory and are not part of the terminal module.
 
 ### Lab monitoring
 
 The selected running lab opens a read-only WebSocket at `/api/monitoring/:id`. The server uses the same label-based lookup as the lifecycle API and reads sequential, non-streaming Docker stats snapshots with a two-second pause between requests. It sends a JSON `sample` with a Unix timestamp in milliseconds, CPU usage in cores, RAM working set in MiB, and the cgroup PID count (processes and threads). Unavailable measurements are `null`. The socket sends `stopped`, `missing`, or `error` and closes when sampling cannot continue. The terminal and monitoring routes share the loopback WebSocket upgrade checks.
 
 The client keeps up to 30 samples per selected running lab and displays the configured CPU, RAM, and PID limits from the lifecycle API.
+
+
+### Lab files and backups
+
+Each lab mounts its own named volume, `oshub-<id>-files`, at `/tmp`, the lab's home and working directory. Docker copies the image's `/tmp` permissions into the new volume, so the unprivileged lab user (UID 1000) can write to it without any host bind mount. The volume survives container replacement and is deleted with the lab.
+
+Backups use Docker's archive API: the server copies `/tmp` out of the container as a tar archive into the ignored `backups/` folder and copies it back to restore. Restore accepts only existing backups of the same lab, which prevents path traversal. Backups stay on the server and are never exposed to lab containers.
 
 ## Team module boundaries
 
