@@ -10,17 +10,9 @@ import {
   removeLabRecord,
   updateLabStatus,
 } from './ownership.js';
+import { hasSameOrigin } from '../../same-origin.js';
 
 export const environmentsRouter = Router();
-
-environmentsRouter.use((request, response, next) => {
-  if (request.hostname !== '127.0.0.1' && request.hostname !== 'localhost') {
-    response.status(403).json({ error: 'Use the local OSHub address.' });
-    return;
-  }
-
-  next();
-});
 
 environmentsRouter.get('/', async (request, response) => {
   response.json(await listEnvironments(await accessibleLabIds(request.authUser!.id)));
@@ -60,9 +52,8 @@ environmentsRouter.post('/', json({ limit: '1kb' }), async (request, response) =
 
 for (const action of ['start', 'stop', 'restart'] as const) {
   environmentsRouter.post(`/:id/${action}`, async (request, response) => {
-    const origin = request.get('origin');
-    if (origin !== undefined && origin !== `http://${request.get('host')}`) {
-      response.status(403).json({ error: 'Use the local OSHub address.' });
+    if (!hasSameOrigin(request)) {
+      response.status(403).json({ error: 'Use the OSHub application origin.' });
       return;
     }
 

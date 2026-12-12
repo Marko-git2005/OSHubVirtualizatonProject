@@ -37,7 +37,7 @@ export function createApp() {
     const clientDirectory = path.resolve('client/dist');
     app.use(express.static(clientDirectory, { index: false, maxAge: '1h' }));
     app.use((request, response, next) => {
-      if (request.method === 'GET' && !request.path.startsWith('/api/')) {
+      if ((request.method === 'GET' || request.method === 'HEAD') && !request.path.startsWith('/api/')) {
         response.set('Cache-Control', 'no-cache').sendFile('index.html', { root: clientDirectory });
         return;
       }
