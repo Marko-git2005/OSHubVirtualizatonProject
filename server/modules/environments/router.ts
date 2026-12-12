@@ -1,6 +1,15 @@
 import { Router, json, type ErrorRequestHandler } from 'express';
 import { createEnvironment, deleteEnvironmentFiles, findEnvironmentContainer, listEnvironments } from './docker.js';
 import { findTemplate, labTemplates } from '../../templates/catalog.js';
+import {
+  accessibleLabIds,
+  allocateLab,
+  canAccessLab,
+  canStartLab,
+  recordLabActivity,
+  removeLabRecord,
+  updateLabStatus,
+} from './ownership.js';
 
 export const environmentsRouter = Router();
 
@@ -13,8 +22,8 @@ environmentsRouter.use((request, response, next) => {
   next();
 });
 
-environmentsRouter.get('/', async (_request, response) => {
-  response.json(await listEnvironments());
+environmentsRouter.get('/', async (request, response) => {
+  response.json(await listEnvironments(await accessibleLabIds(request.authUser!.id)));
 });
 
 environmentsRouter.get('/templates', (_request, response) => {
@@ -37,8 +46,16 @@ environmentsRouter.post('/', json({ limit: '1kb' }), async (request, response) =
   }
 
   response.locals.labImage = template.image;
-  const environment = await createEnvironment(template);
-  response.status(201).json(environment);
+  let labId: string | undefined;
+  try {
+    const requestedName = typeof request.body?.name === 'string' ? request.body.name.trim() : '';
+    labId = await allocateLab(request.authUser!.id, template.id, requestedName || `${template.name} lab`);
+    const environment = await createEnvironment(labId, template);
+    response.status(201).json(environment);
+  } catch (error) {
+    if (labId) await removeLabRecord(labId).catch(() => {});
+    throw error;
+  }
 });
 
 for (const action of ['start', 'stop', 'restart'] as const) {
@@ -49,7 +66,17 @@ for (const action of ['start', 'stop', 'restart'] as const) {
       return;
     }
 
-    const container = await findEnvironmentContainer(request.params.id);
+    const labId = request.params.id;
+    if (!(await canAccessLab(request.authUser!.id, labId))) {
+      response.status(404).json({ error: 'Environment not found.' });
+      return;
+    }
+    if (action === 'start' && !(await canStartLab(request.authUser!.id, labId))) {
+      response.status(409).json({ error: 'Running lab quota reached.' });
+      return;
+    }
+
+    const container = await findEnvironmentContainer(labId);
     if (!container) {
       response.status(404).json({ error: 'Environment not found.' });
       return;
@@ -70,19 +97,28 @@ for (const action of ['start', 'stop', 'restart'] as const) {
       }
     }
 
+    await updateLabStatus(labId, action === 'stop' ? 'stopped' : 'running');
+    await recordLabActivity(request.authUser!.id, labId, `lab.${action}`);
     response.status(204).end();
   });
 }
 
 environmentsRouter.delete('/:id', async (request, response) => {
-  const container = await findEnvironmentContainer(request.params.id);
+  const labId = request.params.id;
+  if (!(await canAccessLab(request.authUser!.id, labId))) {
+    response.status(404).json({ error: 'Environment not found.' });
+    return;
+  }
+  const container = await findEnvironmentContainer(labId);
   if (!container) {
     response.status(404).json({ error: 'Environment not found.' });
     return;
   }
 
   await container.remove();
-  await deleteEnvironmentFiles(request.params.id);
+  await deleteEnvironmentFiles(labId);
+  await recordLabActivity(request.authUser!.id, labId, 'lab.delete');
+  await removeLabRecord(labId);
   response.status(204).end();
 });
 
@@ -100,6 +136,8 @@ const sendError: ErrorRequestHandler = (error, request, response, _next) => {
       ? 'The environment is in use. Stop it before deleting.'
       : 'The environment cannot complete this action in its current state.';
     response.status(409).json({ error: message });
+  } else if (error.code === 'P0001' && error.message?.includes('LAB_QUOTA_EXCEEDED')) {
+    response.status(409).json({ error: 'Lab quota reached.' });
   } else {
     console.error('Environment operation failed:', error.message);
     response.status(503).json({ error: 'Docker operation failed. Check the Docker daemon and socket permissions.' });

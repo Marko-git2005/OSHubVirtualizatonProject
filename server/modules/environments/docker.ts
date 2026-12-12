@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import Docker from 'dockerode';
 import { findTemplate, type LabTemplate } from '../../templates/catalog.js';
 
@@ -41,14 +40,15 @@ export async function findEnvironmentContainer(id: string) {
   return lab ? getDocker().getContainer(lab.dockerId) : undefined;
 }
 
-export async function listEnvironments() {
+export async function listEnvironments(allowedIds?: ReadonlySet<string>) {
   const labs = await findLabs();
 
-  return labs.map((lab) => view(lab.id, lab.state, lab.template));
+  return labs.filter((lab) => !allowedIds || allowedIds.has(lab.id))
+    .map((lab) => view(lab.id, lab.state, lab.template));
 }
 
-export async function createEnvironment(template: LabTemplate) {
-  const id = randomUUID();
+export async function createEnvironment(id: string, template: LabTemplate) {
+  if (!idPattern.test(id)) throw new Error('Invalid environment ID.');
   const { limits } = template;
   const memory = limits.memoryMiB * 1024 ** 2;
   const files = volumeName(id);
