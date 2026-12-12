@@ -1,6 +1,6 @@
 # OSHub – Virtual Linux Laboratory
 
-OSHub is a university project for creating and managing isolated Linux laboratory environments in Docker containers. The project is being built incrementally so every team member can explain and defend the implementation. See [the architecture](docs/architecture.md) for component relationships and virtualization concepts.
+OSHub is a university project for creating and managing isolated Linux laboratory environments in Docker containers. The project is being built incrementally so every team member can explain and defend the implementation.
 
 ## Local API and browser terminal
 
@@ -17,7 +17,7 @@ Labs keep their files in a Docker named volume and can be backed up and restored
 - Linux host (Ubuntu or Debian recommended)
 - Git
 - Node.js 22 LTS or newer and npm
-- Docker Engine
+- Docker Engine with the Compose plugin
 - A non-root user allowed to use Docker locally
 
 > Docker group membership is effectively root-level host access. Only trusted developers should receive it.
@@ -25,14 +25,16 @@ Labs keep their files in a Docker named volume and can be backed up and restored
 ## Repository layout
 
 ```text
-client/          React/Vite dashboard and browser terminal
+client/          React/Vite browser terminal
 server/          Express API, WebSocket server, and Docker integration
   templates/     Approved environment definitions
 package.json     Dependencies and scripts for the entire project
+compose.yaml     Home-server deployment scaffold
 docs/
   architecture.md
   development-journal.md
   git-workflow.md
+data/            Local SQLite data (ignored by Git)
 backups/         Local backup output (ignored by Git)
 ```
 
@@ -42,13 +44,12 @@ backups/         Local backup output (ignored by Git)
 node --version
 npm --version
 docker --version
+docker compose version
 npm ci
 npm test
 npm run typecheck
 npm run build
-node server/modules/environments/smoke.mjs
-node server/modules/monitoring/smoke.mjs
-node server/modules/storage/smoke.mjs
+docker compose --profile deployment config --quiet
 ```
 
 Run the API and browser client in separate terminals from the repository root:
@@ -66,26 +67,28 @@ In a third terminal, the API health check is:
 curl -i http://127.0.0.1:3001/api/health
 ```
 
-Expect HTTP 200 and `{"status":"ok","service":"oshub"}`. Stop the development server with Ctrl+C. To run the compiled backend, use `npm start` after `npm run build`. The build may report a Vite bundle-size warning.
+Expect HTTP 200 and `{"status":"ok","service":"oshub"}`. Stop the development server with Ctrl+C. To run the compiled backend, use `npm start` after `npm run build`. The Compose profile remains a scaffold until the Dockerfile is added.
 
 ## Configuration
 
-Copy `.env.example` to `.env` for local development. Never commit `.env`, backups, credentials, or tokens.
+Copy `.env.example` to `.env` for local development. Never commit `.env`, database files, backups, credentials, or tokens.
 
-OSHub settings use the `OSHUB_` prefix. `NODE_ENV` is the standard Node.js ecosystem setting.
+OSHub settings use the `OSHUB_` prefix. `NODE_ENV` is the standard Node.js ecosystem setting. The default SQLite filename is `oshub.sqlite`.
 
 The backend listens on `127.0.0.1` and defaults to port 3001; the Vite proxy follows `OSHUB_SERVER_PORT`. The client defaults to port 5173 and follows `OSHUB_CLIENT_PORT`. If a port is taken, change the matching value in `.env`. If curl reports connection refused, check that the server is running and that the port matches its startup message.
 
 Docker access defaults to Docker Desktop's Linux engine named pipe on Windows and `/var/run/docker.sock` on Unix. For Docker Desktop on Linux, set `OSHUB_DOCKER_SOCKET_PATH` in `.env` to the absolute path of its user socket, commonly `/home/<user>/.docker/desktop/docker.sock`.
 
-Set `OSHUB_INACTIVITY_TIMEOUT_MINUTES` to change the idle timeout. It defaults to 30 minutes and accepts whole-minute values from 1 to 1440. Terminal session openings count as activity immediately; non-empty terminal input counts at most once every 12 seconds per lab. Terminal output, resize, heartbeat, and close events do not count.
+## Planned stages
 
-## Lab storage and backups
+1. Architecture and project setup
+2. Local Express backend foundation
+3. Ubuntu container lifecycle with CPU, memory, process, and network restrictions (ready for review)
+4. Minimal environment management UI (implemented)
+5. Interactive terminal and first end-to-end local demo (implemented and locally verified)
+6. SQLite metadata (planned) and resource monitoring (implemented)
+7. Persistent files, inactivity automation, backup and restore, and additional templates (implemented and locally verified)
+8. Authentication, ownership, security hardening, and home-server deployment
 
-Each lab mounts a Docker named volume at `/tmp`, the lab's home and working directory. The volume is named `oshub-<id>-files`, survives container replacement, and is removed with the lab. No host directory is mounted into a lab.
+The home-server build will package the React frontend and Express backend in one Compose service. The service initially binds to loopback. Enable remote access through an HTTPS reverse proxy after authentication, ownership checks, and verified container isolation are in place.
 
-The **Backups** panel lists and creates `/tmp` backups. A backup is stored as a tar archive in the ignored `backups/` folder. Restore copies the archive back into `/tmp`, replacing files with the same names while keeping newer files. Restore is restricted to existing backups for the selected lab.
-
-## Project status
-
-OSHub is a complete local laboratory environment for the course project. It includes the Docker-backed lifecycle, browser terminal, resource monitoring, persistent lab storage, idle shutdown, backups, and all approved templates.
