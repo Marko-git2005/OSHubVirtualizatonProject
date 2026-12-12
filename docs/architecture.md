@@ -9,14 +9,15 @@ CPU, memory, process, and network restrictions apply from the first container. S
 ## Target system overview
 
 ```text
-Browser (React + xterm.js + monitoring charts)
+Browser (React + Supabase session + xterm.js)
              |
        HTTP + WebSocket
              |
 Node.js server (Express, authentication, ownership checks)
-     |               |                 |
-             Dockerode       Terminal sessions
-           Docker socket     Docker exec streams
+     |                         |
+Supabase Auth + PostgreSQL   Dockerode + terminal streams
+                               |
+                         Docker socket
                      |
            isolated lab containers
              + named volumes
@@ -117,6 +118,6 @@ Authentication and authorization affect every module and should be reviewed by t
 
 During local development, Vite serves the client and Express handles API and terminal connections on loopback. The intended deployment is on Linux home server: a single Docker image will build the React frontend and serve its static files, API, and WebSockets through Express on the same origin.
 
-The existing `compose.yaml` provides a loopback-bound deployment scaffold and mounts the Docker socket into the OSHub service. It is not yet runnable as a complete deployment image because the repository has no `Dockerfile`, and Express does not currently serve the built React `client/dist` files. No Dockerfile exists in Git history, so this is a missing deployment file rather than a deleted one.
+The production Dockerfile builds React and Express into one image. Express serves `client/dist` with SPA fallback and handles API and WebSocket traffic on the same origin. Compose binds only host loopback, runs as UID 1000 with a read-only root filesystem and dropped capabilities, and grants the host Docker socket group through `OSHUB_DOCKER_GID`.
 
-Authentication and ownership checks are not implemented yet. Before exposing the app remotely, add those pieces, serve production static files from Express or a suitable proxy, verify the lab restrictions, and configure an HTTPS reverse proxy that supports WebSocket upgrades. The trusted application service alone mounts the Docker socket, which grants powerful host access. Keep that socket off the network and out of lab containers.
+Supabase verifies email/password identities and stores profiles, roles, labs, ownership, preferences, logs, and quotas with RLS. Express independently checks identity and ownership before Docker operations. Browser WebSockets use 30-second, single-use, scope-bound tickets. Cloudflare Tunnel is the planned public HTTPS ingress; the router exposes no inbound application port.

@@ -7,20 +7,28 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
+    env_file:
+      - .env
     environment:
       NODE_ENV: production
       OSHUB_SERVER_PORT: 3001
-      OSHUB_DATABASE_PATH: /app/data/oshub.sqlite
+      OSHUB_SERVER_HOST: 0.0.0.0
+    group_add:
+      - "${OSHUB_DOCKER_GID:-999}"
     volumes:
-      - oshub-data:/app/data
+      - ./backups:/app/backups
       - /var/run/docker.sock:/var/run/docker.sock
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     ports:
-      - "127.0.0.1:8080:3001"
+      - "127.0.0.1:${OSHUB_HOST_PORT:-8080}:3001"
     restart: unless-stopped
-
-volumes:
-  oshub-data:
-    name: oshub-data
 
