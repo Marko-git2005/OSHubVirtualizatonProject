@@ -3,6 +3,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { highlightTerminalInput } from './terminalHighlight.js';
 import { LabMonitor } from './features/monitoring/LabMonitor.js';
+import { LabBackups } from './features/storage/LabBackups.js';
 
 type Environment = {
   id: string;
@@ -416,6 +417,7 @@ function TerminalApp() {
           <LabMonitor key={`${selected.id}:${isRunning}`} id={selected.id} running={isRunning}
             limits={selected.limits} />
         )}
+        {selected && <LabBackups key={selected.id} id={selected.id} />}
       </section>
 
       <footer className="page-footer">
