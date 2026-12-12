@@ -2,13 +2,9 @@
 
 The TypeScript Express backend starts in `index.ts`. It reads the local port in `config.ts` and registers `GET /api/health` in `app.ts`. Run the npm commands from the repository root.
 
-## Stage 3 lab lifecycle
+## Authenticated lab lifecycle
 
-With the local server running, open `http://127.0.0.1:3001/api/environments/test` for a small browser page that exercises the lifecycle API. Use the port shown at startup if yours differs. Keep this page for local testing. It is disabled when `NODE_ENV=production`.
-
-Start a lab and expand **Local test terminal** to copy its Docker shell command. Run it in a second terminal on the Docker host. Use `id` to check the lab user and `exit` to leave the shell.
-
-To exercise the same API automatically, run `node server/modules/environments/smoke.mjs`. It defaults to Ubuntu. For another template, pass the local base URL and template ID, for example `node server/modules/environments/smoke.mjs http://127.0.0.1:3001 python`. The test creates its own lab, checks each lifecycle state, and attempts cleanup if a check fails.
+Use the authenticated React application at `http://127.0.0.1:5173`. The legacy test page and smoke scripts do not attach Supabase sessions and are not the current lifecycle verification path.
 
 Start Docker, confirm your local user can run `docker info`, and pull the template image you plan to use. On Windows, run Docker Desktop in Linux containers mode. OSHub uses `//./pipe/dockerDesktopLinuxEngine` on Windows and `/var/run/docker.sock` on Unix. If you have an older `.env` with the Linux socket explicitly set on Windows, remove that setting to use the Windows default. Set `OSHUB_DOCKER_SOCKET_PATH` if your installation uses a different local endpoint. The browser picker reads the catalog from `GET /api/environments/templates`.
 
@@ -21,31 +17,17 @@ Start Docker, confirm your local user can run `docker info`, and pull the templa
 | `debian` | `debian:bookworm-slim` | `cat /etc/os-release` |
 | `arch` | `archlinux:base` | `cat /etc/os-release` |
 
-For example, run `docker pull ubuntu:24.04`, start the backend with `npm run dev`, and use a second terminal.
-
-```bash
-curl -i -X POST http://127.0.0.1:3001/api/environments \
-  -H 'Content-Type: application/json' -d '{"template":"ubuntu"}'
-curl -i http://127.0.0.1:3001/api/environments
-LAB=http://127.0.0.1:3001/api/environments/REPLACE_WITH_ID
-curl -i -X POST "$LAB/start"
-curl -i http://127.0.0.1:3001/api/environments
-curl -i -X POST "$LAB/restart"
-curl -i http://127.0.0.1:3001/api/environments
-curl -i -X POST "$LAB/stop"
-curl -i http://127.0.0.1:3001/api/environments
-curl -i -X DELETE "$LAB"
-```
+Pull the required image, start `npm run dev` and `npm run dev:client`, then use the signed-in command deck.
 
 Creation returns HTTP 201 and a record with `id`, `template`, `status`, and `limits` (`cpuCores`, `memoryMiB`, and `pids`). Substitute the returned ID in the `LAB` URL. Creation leaves the lab in `created` state. Start runs its configured process and listing shows `running`. Restart runs the process again in the same container, keeping the OSHub ID. Stop ends the process and listing shows `exited`. Start, stop, restart, and delete return HTTP 204 on success. Repeated start or stop calls also return 204. Unknown IDs return 404, and a running lab must be stopped before deletion.
 
-Docker labels connect an OSHub ID to its container. The list reads those labels and Docker's current state on each request, so restarting Express preserves the list. Backend modules can use `findEnvironmentContainer` for lookup by OSHub ID. The local API currently assumes a single trusted development user.
+Docker labels connect a Supabase lab ID to its container. PostgreSQL stores the owner and quota; Express returns only containers whose IDs belong to the authenticated user. Backend modules can use `findEnvironmentContainer` only after authorization succeeds.
 
 If Docker returns a permission or daemon error, check `docker info` with the same user that runs npm. If the image is missing, the API reports the matching pull command. Newly created labs start in writable `/tmp` and run without network access, so installing packages from the internet inside a lab is unavailable.
 
 ## Lab monitoring
 
-Connect from the local browser to `/api/monitoring/:id` using the OSHub lab ID. The WebSocket emits `{type: "sample", timestamp, cpuCores, memoryMiB, pids}` while the lab runs. CPU cores represent average usage over Docker's sample interval. RAM is the working set and PIDs count processes and threads. The lifecycle response supplies the configured limits. Unavailable fields are `null`. The messages `{type: "stopped"}`, `{type: "missing"}`, and `{type: "error"}` precede WebSocket close codes 4409, 4404, and 1011, respectively.
+The browser first requests an authenticated, owned, single-use monitoring ticket and then connects to `/api/monitoring/:id?ticket=...`. The WebSocket emits `{type: "sample", timestamp, cpuCores, memoryMiB, pids}` while the lab runs. Tickets expire after 30 seconds and cannot be reused or exchanged between terminal and monitoring scopes.
 
 With the local API running and Ubuntu pulled, run `node server/modules/monitoring/smoke.mjs`. The script creates a temporary lab and verifies real samples, terminal coexistence, stop handling, and missing lab handling. Pass `http://127.0.0.1:5173` to test through a running Vite proxy.
 

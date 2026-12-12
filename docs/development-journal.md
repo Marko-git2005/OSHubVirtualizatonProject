@@ -2,6 +2,16 @@
 
 This journal records architectural decisions, commands, tests, problems, and AI assistance. Team members should append a dated entry for meaningful changes.
 
+## 2026-12-12 – Supabase authentication, ownership, security, and production image
+
+- With AI assistance, replaced the planned SQLite/custom-session design with Supabase Auth and PostgreSQL. Added migrations for profiles, one regular-user role, labs, ownership, preferences, activity logs, quotas, automatic signup provisioning, indexes, constraints, and RLS.
+- Added email registration, confirmation, login, logout, recovery/reset, persistent refreshable sessions, protected React routes, and profile editing. Express verifies Supabase access tokens and never trusts frontend user or ownership claims.
+- Added atomic lab allocation, total/running quotas, ownership-only lifecycle and backup authorization, and activity logging. Verified a second user sees zero foreign labs and has no grants to change roles, ownership, or quotas.
+- Added 30-second single-use, scope-bound WebSocket tickets. Verified owned Python terminal input/output, monitoring, and rejection of connections without tickets.
+- Reworked the client into a cyber-operations interface and added a dependency-free OSHub circuit-terminal SVG logo.
+- Added a multi-stage production Dockerfile and hardened Compose service: non-root UID 1000, read-only root filesystem, dropped capabilities, loopback-only host binding, backup mount, and numeric Docker socket group. Built `oshub:latest`; verified health, SPA fallback, security headers, and Docker socket access.
+- Passed `npm test`, `npm run typecheck`, `npm run build`, `docker compose --profile deployment config --quiet`, and `git diff --check`. Vite continues to report a non-blocking bundle-size warning.
+
 ## 2026-12-10 – Highlighted command input
 
 - Added template-specific highlighting directly on the active Bash, Python, and Node.js terminal prompt, with AI assistance.

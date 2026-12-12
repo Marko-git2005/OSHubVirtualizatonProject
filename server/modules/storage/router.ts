@@ -1,6 +1,7 @@
 import { Router, json, type ErrorRequestHandler } from 'express';
 import { findEnvironmentContainer } from '../environments/docker.js';
 import { backupExists, createBackup, listBackups, restoreBackup } from './backups.js';
+import { canAccessLab, recordLabActivity } from '../environments/ownership.js';
 
 export const backupsRouter = Router();
 
@@ -17,6 +18,18 @@ backupsRouter.use((request, response, next) => {
     }
     
     next();
+});
+
+backupsRouter.use('/:id', async (request, response, next) => {
+    try {
+        if (!(await canAccessLab(request.authUser!.id, request.params.id))) {
+            response.status(404).json({ error: 'Environment not found.' });
+            return;
+        }
+        next();
+    } catch (error) {
+        next(error);
+    }
 });
 
 backupsRouter.get('/:id', async (request, response) => {
@@ -36,7 +49,9 @@ backupsRouter.post('/:id', async (request, response) => {
         return;
     }
     
-    response.status(201).json(await createBackup(request.params.id, container));
+    const backup = await createBackup(request.params.id, container);
+    await recordLabActivity(request.authUser!.id, request.params.id, 'backup.create');
+    response.status(201).json(backup);
 });
 
 backupsRouter.post('/:id/restore', json({ limit: '1kb' }), async (request, response) => {
@@ -53,6 +68,7 @@ backupsRouter.post('/:id/restore', json({ limit: '1kb' }), async (request, respo
   }
   
   await restoreBackup(container, name);
+  await recordLabActivity(request.authUser!.id, request.params.id, 'backup.restore');
   response.status(204).end();
 });
 
