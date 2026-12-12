@@ -1,5 +1,7 @@
 import express from 'express';
 import { environmentsRouter } from './modules/environments/router.js';
+import { backupsRouter } from './modules/storage/router.js';
+
 
 export function createApp() {
   const app = express();
@@ -10,6 +12,6 @@ export function createApp() {
   });
 
   app.use('/api/environments', environmentsRouter);
-
+  app.use('/api/backups', backupsRouter);
   return app;
 }
