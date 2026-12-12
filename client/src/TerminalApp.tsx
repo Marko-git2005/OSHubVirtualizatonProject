@@ -37,6 +37,7 @@ const templateNames: Record<string, string> = {
   ubuntu: 'Ubuntu 24.04',
   python: 'Python 3.13',
   nodejs: 'Node.js 24',
+  java: 'Java 21',
   debian: 'Debian 12',
   arch: 'Arch Linux',
 };

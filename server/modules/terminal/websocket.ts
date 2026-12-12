@@ -14,6 +14,7 @@ const launchCommands = {
   arch: ['bash'],
   python: ['python3'],
   nodejs: ['node'],
+  java: ['jshell', '--execution', 'local'],
 } as const;
 
 type TerminalMessage =
