@@ -2,18 +2,13 @@ import { Router, json, type ErrorRequestHandler } from 'express';
 import { findEnvironmentContainer } from '../environments/docker.js';
 import { backupExists, createBackup, listBackups, restoreBackup } from './backups.js';
 import { canAccessLab, recordLabActivity } from '../environments/ownership.js';
+import { hasSameOrigin } from '../../same-origin.js';
 
 export const backupsRouter = Router();
 
 backupsRouter.use((request, response, next) => {
-    if (request.hostname !== '127.0.0.1' && request.hostname !== 'localhost') {
-        response.status(403).json({ error: 'Use the local OSHub address.' });
-        return;
-    }
-    
-    const origin = request.get('origin');
-    if (request.method !== 'GET' && origin !== undefined && origin !== `http://${request.get('host')}`) {
-        response.status(403).json({ error: 'Use the local OSHub address.' });
+    if (request.method !== 'GET' && !hasSameOrigin(request)) {
+        response.status(403).json({ error: 'Use the OSHub application origin.' });
         return;
     }
     
