@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import './storage.css';
+import { authenticatedFetch } from '../../auth/supabase.js';
 
 type Backup = { name: string; createdAt: number; sizeBytes: number };
 
@@ -9,7 +10,7 @@ export function LabBackups({ id }: { id: string }) {
     const [busy, setBusy] = useState(false);
 
     const load = async () => {
-        const response = await fetch(`/api/backups/${id}`);
+        const response = await authenticatedFetch(`/api/backups/${id}`);
         if (!response.ok) throw new Error('Could not load backups.');
         setBackups(await response.json());
     };
@@ -39,7 +40,7 @@ export function LabBackups({ id }: { id: string }) {
     const restore = (backup: Backup) => {
         const time = new Date(backup.createdAt).toLocaleString();
         if (!window.confirm(`Restore the files saved at ${time}? Files with the same names will be replaced.`)) return;
-        void run('Restore', () => fetch(`/api/backups/${id}/restore`, {
+        void run('Restore', () => authenticatedFetch(`/api/backups/${id}/restore`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: backup.name }),
@@ -52,7 +53,7 @@ export function LabBackups({ id }: { id: string }) {
                 <h2>Backups</h2>
                 <span role="status">{message || 'Saves the files in the lab home folder (/tmp).'}</span>
                 <button type="button" className="quiet-button" disabled={busy}
-                    onClick={() => void run('Backup', () => fetch(`/api/backups/${id}`, { method: 'POST' }))}>
+                    onClick={() => void run('Backup', () => authenticatedFetch(`/api/backups/${id}`, { method: 'POST' }))}>
                     {busy ? 'Working…' : 'Back up now'}
                 </button>
             </div>

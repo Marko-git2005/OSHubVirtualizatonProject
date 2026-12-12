@@ -1,11 +1,15 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import TerminalApp from './TerminalApp';
+import { BrowserRouter } from 'react-router-dom';
+import { App } from './App.js';
+import { AuthProvider } from './auth/AuthContext.js';
 import './styles.css';
 import '@xterm/xterm/css/xterm.css';
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <TerminalApp />
+    <BrowserRouter>
+      <AuthProvider><App /></AuthProvider>
+    </BrowserRouter>
   </React.StrictMode>,
 );

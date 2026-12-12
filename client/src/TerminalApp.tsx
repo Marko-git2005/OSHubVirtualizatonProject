@@ -4,6 +4,9 @@ import { Terminal } from '@xterm/xterm';
 import { highlightTerminalInput } from './terminalHighlight.js';
 import { LabMonitor } from './features/monitoring/LabMonitor.js';
 import { LabBackups } from './features/storage/LabBackups.js';
+import { useAuth } from './auth/AuthContext.js';
+import { authenticatedFetch } from './auth/supabase.js';
+import { OSHubLogo } from './Logo.js';
 
 type Environment = {
   id: string;
@@ -43,9 +46,16 @@ const templateNames: Record<string, string> = {
   arch: 'Arch Linux',
 };
 
-function createLiveTransport(environmentId: string): TerminalTransport {
+async function createLiveTransport(environmentId: string): Promise<TerminalTransport> {
+  const ticketResponse = await authenticatedFetch('/api/websocket-ticket', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ labId: environmentId, scope: 'terminal' }),
+  });
+  if (!ticketResponse.ok) throw new Error('Terminal authorization failed.');
+  const { ticket } = await ticketResponse.json() as { ticket: string };
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const socket = new WebSocket(`${protocol}//${window.location.host}/api/terminal/${environmentId}`);
+  const socket = new WebSocket(`${protocol}//${window.location.host}/api/terminal/${environmentId}?ticket=${encodeURIComponent(ticket)}`);
   const transport: TerminalTransport = {
     isOpen: false,
     onMessage: null,
@@ -76,6 +86,7 @@ function createLiveTransport(environmentId: string): TerminalTransport {
 }
 
 function TerminalApp() {
+  const { user, signOut } = useAuth();
   const terminalHost = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal | null>(null);
   const fitAddon = useRef<FitAddon | null>(null);
@@ -97,10 +108,10 @@ function TerminalApp() {
 
     const refresh = async () => {
       try {
-        const response = await fetch('/api/environments');
+        const response = await authenticatedFetch('/api/environments');
         if (!response.ok) throw new Error('The environment service is unavailable.');
         const records = (await response.json()) as Environment[];
-        const templateResponse = await fetch('/api/environments/templates');
+        const templateResponse = await authenticatedFetch('/api/environments/templates');
         if (!templateResponse.ok) throw new Error('The template catalog is unavailable.');
         const catalog = (await templateResponse.json()) as TemplateOption[];
         if (!active) return;
@@ -213,39 +224,52 @@ function TerminalApp() {
 
     setConnection('connecting');
     const activeTerminal = terminal.current;
-    const session = createLiveTransport(selected.id);
-    transport.current = session;
-
-    session.onMessage = (message) => {
-      if (message.type === 'ready') {
-        setConnection('connected');
-        if (activeTerminal) activeTerminal.options.disableStdin = false;
-        fitAddon.current?.fit();
-        session.send({ type: 'resize', cols: activeTerminal?.cols ?? 80, rows: activeTerminal?.rows ?? 24 });
-      } else if (message.type === 'output') {
-        activeTerminal?.write(message.data);
-      } else if (message.type === 'error') {
+    let session: TerminalTransport | undefined;
+    let cancelled = false;
+    void createLiveTransport(selected.id).then((createdSession) => {
+      session = createdSession;
+      if (cancelled) {
+        session.close();
+        return;
+      }
+      transport.current = session;
+      session.onMessage = (message) => {
+        if (message.type === 'ready') {
+          setConnection('connected');
+          if (activeTerminal) activeTerminal.options.disableStdin = false;
+          fitAddon.current?.fit();
+          session?.send({ type: 'resize', cols: activeTerminal?.cols ?? 80, rows: activeTerminal?.rows ?? 24 });
+        } else if (message.type === 'output') {
+          activeTerminal?.write(message.data);
+        } else if (message.type === 'error') {
+          setConnection('error');
+          if (activeTerminal) activeTerminal.options.disableStdin = true;
+          activeTerminal?.writeln(`\r\n[${message.code}] ${message.message}`);
+        } else if (message.type === 'exit') {
+          setConnection('ended');
+          if (activeTerminal) activeTerminal.options.disableStdin = true;
+          activeTerminal?.writeln(`\r\n[process exited${message.code === null ? '' : ` with code ${message.code}`}].`);
+        }
+      };
+      session.onClose = () => {
+        if (transport.current !== session) return;
+        setConnection((current) => current === 'error' || current === 'ended' ? current : 'disconnected');
+        if (activeTerminal) activeTerminal.options.disableStdin = true;
+      };
+      session.onError = () => {
         setConnection('error');
         if (activeTerminal) activeTerminal.options.disableStdin = true;
-        activeTerminal?.writeln(`\r\n[${message.code}] ${message.message}`);
-      } else if (message.type === 'exit') {
-        setConnection('ended');
-        if (activeTerminal) activeTerminal.options.disableStdin = true;
-        activeTerminal?.writeln(`\r\n[process exited${message.code === null ? '' : ` with code ${message.code}`}].`);
-      }
-    };
-    session.onClose = () => {
-      if (transport.current !== session) return;
-      setConnection((current) => current === 'error' || current === 'ended' ? current : 'disconnected');
-      if (activeTerminal) activeTerminal.options.disableStdin = true;
-    };
-    session.onError = () => {
+        activeTerminal?.writeln('\r\n[connection error] Could not reach the terminal service.');
+      };
+    }).catch((error: Error) => {
+      if (cancelled) return;
       setConnection('error');
-      if (activeTerminal) activeTerminal.options.disableStdin = true;
-      activeTerminal?.writeln('\r\n[connection error] Could not reach the terminal service.');
-    };
+      activeTerminal?.writeln(`\r\n[authorization error] ${error.message}`);
+    });
 
     return () => {
+      cancelled = true;
+      if (!session) return;
       session.onMessage = null;
       session.onClose = null;
       session.onError = null;
@@ -256,7 +280,7 @@ function TerminalApp() {
 
   const refreshEnvironments = async () => {
     try {
-      const response = await fetch('/api/environments');
+      const response = await authenticatedFetch('/api/environments');
       if (!response.ok) throw new Error();
       const records = (await response.json()) as Environment[];
       setEnvironments(records);
@@ -270,7 +294,7 @@ function TerminalApp() {
     setPendingAction('create');
     setActionError('');
     try {
-      const response = await fetch('/api/environments', {
+      const response = await authenticatedFetch('/api/environments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ template: createTemplate }),
@@ -296,7 +320,7 @@ function TerminalApp() {
     setPendingAction(action);
     setActionError('');
     try {
-      const response = await fetch(`/api/environments/${selected.id}${action === 'delete' ? '' : `/${action}`}`, {
+      const response = await authenticatedFetch(`/api/environments/${selected.id}${action === 'delete' ? '' : `/${action}`}`, {
         method: action === 'delete' ? 'DELETE' : 'POST',
       });
       if (!response.ok) {
@@ -325,25 +349,25 @@ function TerminalApp() {
     <main className="app-shell">
       <header className="topbar">
         <a className="brand" href="/" aria-label="OSHub home">
-          <span className="brand-mark" aria-hidden="true">O</span>
+          <span className="brand-mark" aria-hidden="true"><OSHubLogo /></span>
           <span>OSHub</span>
         </a>
         <div className="topbar-divider" />
         <span className="product-label">VIRTUAL LABS <span>/</span> TERMINAL</span>
         <div className="topbar-right">
-          <span className="local-indicator"><span />LOCAL SESSION</span>
+          <span className="local-indicator"><span />{user?.email ?? 'AUTHENTICATED'}</span>
+          <a className="quiet-button topbar-link" href="/profile">Profile</a>
+          <button className="quiet-button" type="button" onClick={() => void signOut()}>Sign out</button>
         </div>
       </header>
 
       <section className="workspace">
         <div className="workspace-heading">
           <div>
-            <p className="eyebrow">INTERACTIVE ENVIRONMENT</p>
-            <h1>Terminal</h1>
+            <p className="eyebrow">OSHub // ACTIVE WORKSPACE</p>
+            <h1>Lab command deck</h1>
           </div>
-          <a className="tester-link" href="/api/environments/test" target="_blank" rel="noreferrer">
-            Environment tester <span aria-hidden="true">↗</span>
-          </a>
+          <div className="workspace-signal" aria-label="System ready"><i /> SYSTEM READY</div>
         </div>
 
         <div className="lab-toolbar">
@@ -421,8 +445,8 @@ function TerminalApp() {
       </section>
 
       <footer className="page-footer">
-        <span>OSHub <span className="footer-separator">/</span> LOCAL DEVELOPMENT</span>
-        <span>Docker stays server-side</span>
+        <span>OSHub <span className="footer-separator">//</span> SECURE LAB CONTROL</span>
+        <span>AUTHENTICATED · ISOLATED · OBSERVABLE</span>
       </footer>
     </main>
   );

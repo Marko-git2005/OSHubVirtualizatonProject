@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import './monitoring.css';
+import { authenticatedFetch } from '../../auth/supabase.js';
 
 type Sample = {
   type: 'sample';
@@ -47,31 +48,48 @@ export function LabMonitor({ id, running, limits }: {
 
   useEffect(() => {
     if (!running) return;
+    let socket: WebSocket | undefined;
+    let cancelled = false;
     const record = (sample: Sample) => setSamples((history) => [...history.slice(1 - historySize), sample]);
-    const url = new URL(`/api/monitoring/${id}`, window.location.href);
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(url);
-    socket.onmessage = (event) => {
-      const reading = JSON.parse(event.data) as Reading;
-      if (reading.type === 'sample') {
-        record(reading);
-      } else {
+    void authenticatedFetch('/api/websocket-ticket', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ labId: id, scope: 'monitoring' }),
+    }).then(async (response) => {
+      if (!response.ok) throw new Error('Monitoring authorization failed.');
+      const { ticket } = await response.json() as { ticket: string };
+      if (cancelled) return;
+      const url = new URL(`/api/monitoring/${id}`, window.location.href);
+      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      url.searchParams.set('ticket', ticket);
+      socket = new WebSocket(url);
+      socket.onmessage = (event) => {
+        const reading = JSON.parse(event.data) as Reading;
+        if (reading.type === 'sample') {
+          record(reading);
+        } else {
+          setSamples([]);
+          setNotice({
+            stopped: 'The lab stopped.',
+            missing: 'The lab no longer exists.',
+            error: 'Could not read Docker metrics.',
+          }[reading.type]);
+        }
+      };
+      socket.onclose = () => {
         setSamples([]);
-        setNotice({
-          stopped: 'The lab stopped.',
-          missing: 'The lab no longer exists.',
-          error: 'Could not read Docker metrics.',
-        }[reading.type]);
-      }
-    };
-    socket.onclose = () => {
-      setSamples([]);
-      setNotice((current) => current || 'Monitoring disconnected.');
-    };
+        setNotice((current) => current || 'Monitoring disconnected.');
+      };
+    }).catch((error: Error) => {
+      if (!cancelled) setNotice(error.message);
+    });
     return () => {
-      socket.onmessage = null;
-      socket.onclose = null;
-      socket.close();
+      cancelled = true;
+      if (socket) {
+        socket.onmessage = null;
+        socket.onclose = null;
+        socket.close();
+      }
     };
   }, [id, running, attempt]);
 
