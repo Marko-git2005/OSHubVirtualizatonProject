@@ -1,6 +1,6 @@
 # OSHub – Virtual Linux Laboratory
 
-OSHub is a university project for creating and managing isolated Linux laboratory environments in Docker containers. The project is being built incrementally so every team member can explain and defend the implementation.
+OSHub is a university project for creating and managing isolated Linux laboratory environments in Docker containers. The project is being built incrementally so every team member can explain and defend the implementation. The finished whole server will be hosted on Linux home server. See [the architecture](docs/architecture.md) for the component and deployment design.
 
 ## Local API and browser terminal
 
@@ -34,7 +34,7 @@ docs/
   architecture.md
   development-journal.md
   git-workflow.md
-data/            Local SQLite data (ignored by Git)
+data/            Reserved for future SQLite data (ignored by Git)
 backups/         Local backup output (ignored by Git)
 ```
 
@@ -71,9 +71,9 @@ Expect HTTP 200 and `{"status":"ok","service":"oshub"}`. Stop the development se
 
 ## Configuration
 
-Copy `.env.example` to `.env` for local development. Never commit `.env`, database files, backups, credentials, or tokens.
+Copy `.env.example` to `.env` for local development. Never commit `.env`, backups, credentials, or tokens.
 
-OSHub settings use the `OSHUB_` prefix. `NODE_ENV` is the standard Node.js ecosystem setting. The default SQLite filename is `oshub.sqlite`.
+OSHub settings use the `OSHUB_` prefix. `NODE_ENV` is the standard Node.js ecosystem setting.
 
 The backend listens on `127.0.0.1` and defaults to port 3001; the Vite proxy follows `OSHUB_SERVER_PORT`. The client defaults to port 5173 and follows `OSHUB_CLIENT_PORT`. If a port is taken, change the matching value in `.env`. If curl reports connection refused, check that the server is running and that the port matches its startup message.
 
@@ -86,9 +86,12 @@ Docker access defaults to Docker Desktop's Linux engine named pipe on Windows an
 3. Ubuntu container lifecycle with CPU, memory, process, and network restrictions (ready for review)
 4. Minimal environment management UI (implemented)
 5. Interactive terminal and first end-to-end local demo (implemented and locally verified)
-6. SQLite metadata (planned) and resource monitoring (implemented)
+6. Resource monitoring (implemented)
 7. Persistent files, inactivity automation, backup and restore, and additional templates (implemented and locally verified)
 8. Authentication, ownership, security hardening, and home-server deployment
 
-The home-server build will package the React frontend and Express backend in one Compose service. The service initially binds to loopback. Enable remote access through an HTTPS reverse proxy after authentication, ownership checks, and verified container isolation are in place.
+## Home-server deployment target
 
+The finished system is intended to run on Linux home server as one Docker Compose service. The deployment image will package the built React frontend and the Express API, terminal WebSockets, monitoring WebSockets, and Docker integration together.
+
+The Compose service is currently a deployment scaffold: it binds host loopback port 8080 to the server, mounts the Docker socket, and reserves storage for application data. The application remains loopback-only today. Before remote users can access it, the project needs authentication and ownership checks, production static-file serving, an HTTPS reverse proxy with WebSocket support, and verified container isolation.

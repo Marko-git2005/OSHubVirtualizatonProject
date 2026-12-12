@@ -64,7 +64,7 @@ This journal records architectural decisions, commands, tests, problems, and AI 
 ## 2026-12-01 – Stage 1 revision
 
 - Replaced the npm workspaces with one root manifest and lockfile. React and Express have separate source folders and use the same dependency install. The trusted template catalog moved under the server.
-- Defined the first demo around one local Ubuntu environment with resource limits and networking disabled. SQLite, monitoring, and persistent lab files follow the first working terminal flow.
+- Defined the first demo around one local Ubuntu environment with resource limits and networking disabled. Monitoring and persistent lab files follow the first working terminal flow.
 - Chose one Compose service for home hosting. Express will serve the built React files and handle API and WebSocket traffic. Remote access requires authentication, ownership checks, verified container isolation, and an HTTPS reverse proxy.
 - AI assistance covered the scaffold changes and deployment plan. Verification covers the dependency lockfile and Compose configuration. Runtime checks begin once the application and Dockerfile exist.
 
@@ -78,7 +78,7 @@ Establish a team-friendly repository and agree on a secure architecture before i
 
 - Use an npm workspace monorepo so the React client, Node server, shared types, and template definitions are versioned together.
 - Keep all Docker Engine access in the trusted server.
-- Use SQLite for application metadata and Docker named volumes for laboratory files.
+- Use Docker named volumes for laboratory files.
 - Build feature modules that match the four-student work division.
 - Require resource limits and prohibit privileged lab containers, host mounts, and Docker socket access.
 - Defer remote access until authentication and ownership enforcement exist.

@@ -2,7 +2,7 @@
 
 ## First demo
 
-One local user creates an environment, opens its browser terminal, runs commands, then stops and deletes the container. Docker labels preserve OSHub IDs and Docker state, so the lifecycle list remains available after Express restarts. Each lab keeps its files in a named volume; SQLite follows a later stage.
+One local user creates an environment, opens its browser terminal, runs commands, then stops and deletes the container. Docker labels preserve OSHub IDs and Docker state, so the lifecycle list remains available after Express restarts. Each lab keeps its files in a named volume.
 
 CPU, memory, process, and network restrictions apply from the first container. Start labs with networking disabled and use the local Docker socket for terminal access.
 
@@ -15,8 +15,8 @@ Browser (React + xterm.js + monitoring charts)
              |
 Node.js server (Express, authentication, ownership checks)
      |               |                 |
-  SQLite         Dockerode       Terminal sessions
- metadata       Docker socket     Docker exec streams
+             Dockerode       Terminal sessions
+           Docker socket     Docker exec streams
                      |
            isolated lab containers
              + named volumes
@@ -35,10 +35,6 @@ The React application provides the dashboard, environment cards, monitoring grap
 The Express application exposes REST endpoints for environment lifecycle operations and WebSocket endpoints for terminals and live metrics. Separate server modules will cover environments, terminal sessions, monitoring, automation, storage, templates, and authentication.
 
 The root manifest manages dependencies for both folders. Add a plain `shared/` source folder if both sides need the same types. The approved template catalog lives in `server/templates/`.
-
-### SQLite
-
-SQLite stores users, environment metadata, ownership, configuration, activity timestamps, and backup records. Docker remains the source of truth for a container's actual runtime state, so the server reconciles database records with Docker.
 
 ### Docker Engine
 
@@ -59,15 +55,14 @@ A virtual machine emulates hardware and runs its own kernel. A Docker container 
 
 Containers are lighter than virtual machines, but sharing the host kernel means container isolation is not the same security boundary as a VM. OSHub therefore treats every terminal user as untrusted, applies several Docker restrictions, and keeps host interfaces inaccessible.
 
-## Request flows after authentication and storage are added
+## Request flows
 
 ### Environment creation
 
 1. The client selects an approved template and resource limits.
 2. The server authenticates the user and validates the request.
 3. The server creates a named volume and a restricted container through Dockerode.
-4. The server saves ownership and metadata in SQLite.
-5. The client receives a safe environment view, never raw Docker access.
+4. The client receives a safe environment view, never raw Docker access.
 
 ### Interactive terminal
 
@@ -78,14 +73,14 @@ Containers are lighter than virtual machines, but sharing the host kernel means 
 
 The live endpoint uses JSON text frames:
 
-| Direction | Message | Payload |
-| --- | --- | --- |
-| Server to browser | `ready` | Session is attached and accepts input |
-| Browser to server | `input` | `data` typed by the user |
-| Browser to server | `resize` | terminal `cols` and `rows` |
-| Server to browser | `output` | `data` from the terminal stream |
-| Server to browser | `error` | stable error `code` and display-safe `message` |
-| Server to browser | `exit` | optional process `code` when the exec session ends |
+| Direction         | Message  | Payload                                            |
+| ----------------- | -------- | -------------------------------------------------- |
+| Server to browser | `ready`  | Session is attached and accepts input              |
+| Browser to server | `input`  | `data` typed by the user                           |
+| Browser to server | `resize` | terminal `cols` and `rows`                         |
+| Server to browser | `output` | `data` from the terminal stream                    |
+| Server to browser | `error`  | stable error `code` and display-safe `message`     |
+| Server to browser | `exit`   | optional process `code` when the exec session ends |
 
 The route is loopback-only during development. Before remote access, authenticate both the HTTP environment lookup and WebSocket upgrade and verify environment ownership. Acceptance checks cover typing/output, resize, disconnect, errors, and the Python `print("Hello, world!")` and Node.js `console.log("Hello World")` expressions directly at their prompts. Leaving either session must leave its lab running.
 
@@ -101,7 +96,6 @@ The selected running lab opens a read-only WebSocket at `/api/monitoring/:id`. T
 
 The client keeps up to 30 samples per selected running lab and displays the configured CPU, RAM, and PID limits from the lifecycle API.
 
-
 ### Lab files and backups
 
 Each lab mounts its own named volume, `oshub-<id>-files`, at `/tmp`, the lab's home and working directory. Docker copies the image's `/tmp` permissions into the new volume, so the unprivileged lab user (UID 1000) can write to it without any host bind mount. The volume survives container replacement and is deleted with the lab.
@@ -110,18 +104,19 @@ Backups use Docker's archive API: the server copies `/tmp` out of the container 
 
 ## Team module boundaries
 
-| Student | Primary server module | Primary client area | Shared contract |
-| --- | --- | --- | --- |
-| 1 – Environments | `modules/environments` | `features/environments` | Environment DTOs and lifecycle states |
-| 2 – Terminal | `modules/terminal` | `features/terminal` | WebSocket terminal messages |
-| 3 – Monitoring | `modules/monitoring` | `features/monitoring` | Metrics, processes, limits |
-| 4 – Automation/storage | `modules/automation`, `modules/storage`, templates | Backup/template UI | Activity, backup, template types |
+| Student                | Primary server module                              | Primary client area     | Shared contract                       |
+| ---------------------- | -------------------------------------------------- | ----------------------- | ------------------------------------- |
+| 1 – Environments       | `modules/environments`                             | `features/environments` | Environment DTOs and lifecycle states |
+| 2 – Terminal           | `modules/terminal`                                 | `features/terminal`     | WebSocket terminal messages           |
+| 3 – Monitoring         | `modules/monitoring`                               | `features/monitoring`   | Metrics, processes, limits            |
+| 4 – Automation/storage | `modules/automation`, `modules/storage`, templates | Backup/template UI      | Activity, backup, template types      |
 
 Authentication and authorization affect every module and should be reviewed by the whole team before remote access is enabled.
 
 ## Deployment direction
 
-During local development, Vite serves the client and Express handles API and terminal connections on loopback. On the Ubuntu or Debian home server, a single Docker image will build the React frontend and serve its static files, API, and WebSockets through Express on the same origin. Compose will publish that service on host loopback and use a named volume for SQLite once storage is added.
+During local development, Vite serves the client and Express handles API and terminal connections on loopback. The intended deployment is on Linux home server: a single Docker image will build the React frontend and serve its static files, API, and WebSockets through Express on the same origin.
 
-The trusted application service alone mounts the Docker socket, which grants powerful host access. Keep that socket off the network and out of lab containers. Before exposing the app remotely, verify the lab restrictions, add authentication and environment ownership checks to HTTP and WebSocket routes, and configure an HTTPS reverse proxy that supports WebSocket upgrades.
+The existing `compose.yaml` provides a loopback-bound deployment scaffold and mounts the Docker socket into the OSHub service. It is not yet runnable as a complete deployment image because the repository has no `Dockerfile`, and Express does not currently serve the built React `client/dist` files. No Dockerfile exists in Git history, so this is a missing deployment file rather than a deleted one.
 
+Authentication and ownership checks are not implemented yet. Before exposing the app remotely, add those pieces, serve production static files from Express or a suitable proxy, verify the lab restrictions, and configure an HTTPS reverse proxy that supports WebSocket upgrades. The trusted application service alone mounts the Docker socket, which grants powerful host access. Keep that socket off the network and out of lab containers.
