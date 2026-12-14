@@ -1,32 +1,28 @@
 # OSHub repository guide
 
-OSHub is a four-student Virtualization and Containers course project. Use one root npm manifest and lockfile. Keep code small enough for the team to explain live.
+OSHub is a four-student Virtualization and Containers course project. Keep the implementation and explanations small enough for the team to understand and present. Use one root npm manifest and lockfile.
 
-## Current state
+## Current project
 
-- Stage 1 established the repository layout, OSHub naming, architecture, Git workflow, and Compose scaffold.
-- Stage 2 adds a TypeScript Express API with `GET /api/health` and local configuration. Run `npm ci`, `npm test`, `npm run typecheck`, and `npm run build` from the repository root. Use `npm run dev` and `curl -i http://127.0.0.1:3001/api/health` for a smoke check.
-- `server/app.ts` registers routes, `server/index.ts` starts the HTTP and terminal WebSocket server and the idle-shutdown check, and `server/config.ts` reads the port and idle timeout. `client/` is a Vite/React xterm.js environment hub with create/start/restart/stop/delete controls, lab monitoring, and backups. `server/templates/catalog.ts` lists Ubuntu, Python, Node.js, Java, Debian, and Arch. Every template uses the same current resource limits.
-- Docker access defaults to Docker Desktop's Linux engine named pipe on Windows and `/var/run/docker.sock` on Unix. Use `OSHUB_DOCKER_SOCKET_PATH` for a custom local endpoint.
-- Supabase provides email/password authentication and PostgreSQL records. Express verifies every Bearer token, enforces ownership for lifecycle and backup operations, and issues 30-second single-use tickets for owned terminal and monitoring WebSockets. There is no administrator role or ownership bypass.
-- The production Dockerfile builds React and Express into one non-root, read-only service. Compose binds it to host loopback, mounts only the backup folder and Docker socket, and uses `OSHUB_DOCKER_GID` for non-root socket access. Each lab stores `/tmp` in its own named volume, `oshub-<id>-files`.
+- The hosted application is available at `https://oshub.villadiva.mk/`. The public HTTPS ingress and host configuration are managed outside this repository.
+- `client/` is the React/Vite application with Supabase email/password auth, lab controls, xterm.js terminal, monitoring, and backup UI. In production, Express serves the built client and API from one origin.
+- `server/app.ts` registers health, auth, WebSocket-ticket, environment, and backup routes. `server/index.ts` starts HTTP/WebSocket handling and idle shutdown; `server/config.ts` reads the host, port, and idle timeout.
+- Supabase Auth verifies Bearer tokens. PostgreSQL records lab ownership and related app data. Lifecycle and backup routes enforce ownership; terminal and monitoring WebSockets require 30-second, single-use, scope-bound tickets. Do not add an admin or ownership bypass without an explicit design review.
+- `server/templates/catalog.ts` defines Ubuntu, Python, Node.js, Java, Debian, and Arch. Labs run with configured CPU, memory, and PID limits, dropped capabilities, no host mounts, and networking disabled. Each lab's `/tmp` is stored in its `oshub-<id>-files` volume.
+- Backups are stored in the ignored `backups/` directory. Idle shutdown stops labs after the configured inactivity timeout (30 minutes by default); activity state is in memory.
+- The production Docker image packages the client and server. Compose runs as non-root with a read-only root filesystem and dropped capabilities, mounting only the backup directory and Docker socket. `OSHUB_DOCKER_GID` grants access to the socket group. The public ingress forwards to the loopback-bound host service; never expose the Docker socket or app container directly to the internet.
 
-## Stage 3 handoff
+## Development and verification
 
-- The old unauthenticated lifecycle tester and smoke scripts predate Supabase and are not the current verification path. Use the authenticated React application for lifecycle checks.
+- Run `npm ci`, `npm test`, `npm run typecheck`, and `npm run build` from the repository root.
+- For local development, configure `.env` from `.env.example`, then run `npm run dev` and `npm run dev:client` in separate terminals. The UI is at `http://localhost:5173/`; the health endpoint is `http://localhost:3001/api/health`.
+- Use the authenticated React UI for user-facing lifecycle verification. Older test pages and smoke scripts may exercise modules directly and do not replace authenticated end-to-end checks.
+- Review `docs/architecture.md`, `docs/development-journal.md`, and `docs/git-workflow.md` when changing architecture, recording stage work, or coordinating shared interfaces.
+- Never use the hosted production app for destructive tests unless explicitly requested. Prefer a local Docker-backed setup and test account.
 
-- The Ubuntu lifecycle is implemented and available on the shared `main` branch. Teammates should sync with `origin/main` before terminal, monitoring, or automation integration.
-- The local API creates and lists labs at `/api/environments`. It accepts `POST /api/environments/:id/start`, `POST /api/environments/:id/stop`, `POST /api/environments/:id/restart`, and `DELETE /api/environments/:id`. The list returns `id`, `template`, `status`, and `limits` (`cpuCores`, `memoryMiB`, and `pids`). See `server/README.md` for setup and curl commands.
-- Verified health, create, list, start, command execution as UID 1000, restart, stop, and delete against Docker. The same lab remained visible after Express restarted. Inspected network isolation, absence of host mounts, and CPU, memory, and process limits. Type checking, compilation, and Compose configuration validation passed.
-- **Dona (`dona`)** owns `server/modules/terminal/websocket.ts` and `client/src/TerminalApp.tsx`. The browser lists labs, opens `/api/terminal/:id` only for running labs, and exchanges JSON `ready`, `input`, `output`, `resize`, `error`, and `exit` messages. The server resolves IDs through `findEnvironmentContainer(id)`, checks the approved template, and starts an interactive TTY exec. Python opens `>>>`, Node.js opens `>`, and Ubuntu, Debian, and Arch open Bash. Closing a session closes only the exec stream; it never stops the lab. The terminal exposes an injectable `onTerminalActivity` callback: session openings emit immediately, and non-empty input emits at most once every 12 seconds per lab. Output, resize, heartbeat, and close events do not count.
-  - Verify that `print("Hello, world!")` in a Python lab and `console.log("Hello World")` in a Node.js lab print directly in the browser without a separate shell command. Test resize, disconnects, stopped/missing labs, and structured WebSocket errors.
-- **Bojan (`bojan`)** owns `server/modules/monitoring/` and `client/src/features/monitoring/`. The selected lab supplies the OSHub ID and configured limits. The local WebSocket at `/api/monitoring/:id` reads Docker stats independently of the terminal. Use `node server/modules/monitoring/smoke.mjs` to verify Docker integration. Bojan and Marko agreed to keep the limits fixed and read-only in the UI.
-- **Genta (`genta`)** owns `server/templates/`, `server/modules/automation/`, `server/modules/storage/`, and `client/src/features/storage/`. Idle shutdown consumes Dona's `onTerminalActivity` events and stops running labs with no activity for `OSHUB_INACTIVITY_TIMEOUT_MINUTES` (default 30) through Docker's stop operation; activity times are kept in memory. Java labs (`java`) open `jshell --execution local`. Each lab keeps `/tmp` in a named volume that is deleted with the lab. `GET /api/backups/:id` lists backups, `POST /api/backups/:id` creates one, and `POST /api/backups/:id/restore` with `{"name": "..."}` restores one. Run `npm test` and `node server/modules/storage/smoke.mjs` to verify.
+## Collaboration and security
 
-## Stage boundaries and collaboration
-
-- Work on the requested stage and wait for team approval before starting the next one. Authentication, ownership, WebSocket tickets, and production packaging are implemented; home-server and Cloudflare Tunnel deployment remain guided manual stages.
-- Keep one shared `AGENTS.md` at the repository root. Update its current-state notes and append to `docs/development-journal.md` as stages land. Record commands, verification results, and AI assistance.
-- Use focused branches and agree on API contracts where work overlaps. Team assignments are in `docs/architecture.md` and branch conventions are in `docs/git-workflow.md`.
-- Use OSHub in prose, `oshub` for technical identifiers, and `OSHUB_` for project environment variables. Keep secrets and backups out of Git.
-- Keep development and the production origin loopback-only; Cloudflare Tunnel is the only planned public ingress. Keep the Docker socket private and outside lab containers. Use approved images, no privileged mode or host bind mounts, and enforce CPU, memory, process, and network restrictions.
+- Keep changes focused, use agreed API contracts, and wait for team review before expanding into unrelated stages.
+- **Dona (`dona`)** owns terminal/WebSocket work and `client/src/TerminalApp.tsx`. **Bojan (`bojan`)** owns monitoring. **Genta (`genta`)** owns templates, automation, and storage. Coordinate shared auth, ownership, and deployment changes with the team.
+- Use OSHub in prose, `oshub` for technical identifiers, and `OSHUB_` for project environment variables. Never commit secrets, local `.env`, or backups.
+- Keep the Docker socket private and outside lab containers. Use only approved images; do not enable privileged mode or host bind mounts. Preserve CPU, memory, process, network, authentication, and ownership restrictions.

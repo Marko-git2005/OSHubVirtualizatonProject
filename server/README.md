@@ -4,7 +4,7 @@ The TypeScript Express backend starts in `index.ts`. It reads the local port in 
 
 ## Authenticated lab lifecycle
 
-Use the authenticated React application at `http://127.0.0.1:5173`. The legacy test page and smoke scripts do not attach Supabase sessions and are not the current lifecycle verification path.
+Use the authenticated React application at `http://localhost:5173`. The legacy test page and smoke scripts do not attach Supabase sessions and are not the current lifecycle verification path.
 
 Start Docker, confirm your local user can run `docker info`, and pull the template image you plan to use. On Windows, run Docker Desktop in Linux containers mode. OSHub uses `//./pipe/dockerDesktopLinuxEngine` on Windows and `/var/run/docker.sock` on Unix. If you have an older `.env` with the Linux socket explicitly set on Windows, remove that setting to use the Windows default. Set `OSHUB_DOCKER_SOCKET_PATH` if your installation uses a different local endpoint. The browser picker reads the catalog from `GET /api/environments/templates`.
 
@@ -29,7 +29,7 @@ If Docker returns a permission or daemon error, check `docker info` with the sam
 
 The browser first requests an authenticated, owned, single-use monitoring ticket and then connects to `/api/monitoring/:id?ticket=...`. The WebSocket emits `{type: "sample", timestamp, cpuCores, memoryMiB, pids}` while the lab runs. Tickets expire after 30 seconds and cannot be reused or exchanged between terminal and monitoring scopes.
 
-With the local API running and Ubuntu pulled, run `node server/modules/monitoring/smoke.mjs`. The script creates a temporary lab and verifies real samples, terminal coexistence, stop handling, and missing lab handling. Pass `http://127.0.0.1:5173` to test through a running Vite proxy.
+With the local API running and Ubuntu pulled, run `node server/modules/monitoring/smoke.mjs`. The script creates a temporary lab and verifies real samples, terminal coexistence, stop handling, and missing lab handling. Pass `http://localhost:5173` to test through a running Vite proxy.
 
 ## Idle shutdown
 

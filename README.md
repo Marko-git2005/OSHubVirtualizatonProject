@@ -1,24 +1,34 @@
-# OSHub – Virtual Linux Laboratory
+# OSHub - Virtual Linux Laboratory
 
-OSHub is a university project for creating and managing isolated Linux laboratory environments in Docker containers. The project is being built incrementally so every team member can explain and defend the implementation. The finished whole server will be hosted on Linux home server. See [the architecture](docs/architecture.md) for the component and deployment design.
+OSHub is a university project for creating and managing isolated Linux lab environments in Docker containers. The hosted application is available at [oshub.villadiva.mk](https://oshub.villadiva.mk/). Sign in or create an account to manage your labs.
 
-## Local API and browser terminal
+## Hosted application
 
-OSHub has a local TypeScript Express API, a Docker-backed environment lifecycle, and a React/xterm.js browser terminal. The client and server use one root `package.json` and lockfile. See `AGENTS.md` for the shared agent handoff.
+The public HTTPS site is the production OSHub application, not a separate demo page. It provides account sign-in and registration, lab lifecycle controls, a browser terminal, live resource monitoring, and per-lab backups. Labs are Docker containers managed by the server; they are not created on the visitor's device.
 
-Supabase provides verified email/password identities and PostgreSQL ownership records. Express validates the authenticated identity and ownership before every Docker operation. Terminal and monitoring WebSockets require short-lived, single-use tickets issued by Express after the same checks.
+The browser uses Supabase Auth for email/password identities. Express validates access tokens and checks database ownership before allowing lab or backup operations. Terminal and monitoring connections use short-lived, single-use tickets issued only after authorization. The deployed service is packaged as one application serving the frontend, API, and WebSockets on the same origin. The public domain is routed to the host deployment; the app's Docker service is not exposed directly as a public container port.
 
-The lifecycle API creates, lists, starts, stops, restarts, and deletes approved labs. See [backend setup and commands](server/README.md) for the Docker smoke test.
+## What OSHub does
 
-Select a running lab to see its CPU and RAM history and current process/thread count in **Lab monitoring**. The panel also shows the configured limits.
+- Create, list, start, stop, restart, and delete labs from approved templates: Ubuntu, Python, Node.js, Java, Debian, and Arch.
+- Open an interactive xterm.js terminal in a running lab.
+- View CPU, memory, and process/thread usage alongside the configured resource limits.
+- Preserve lab files in a Docker named volume and create or restore backups from the **Backups** panel.
+- Stop running labs after a configurable period without terminal activity (30 minutes by default).
 
-Labs keep their files in a Docker named volume and can be backed up and restored from the **Backups** panel. Running labs with no terminal activity for 30 minutes (by default) are stopped automatically. The approved templates are Ubuntu, Python, Node.js, Java, Debian, and Arch.
+Labs run with CPU, memory, and process limits, dropped Linux capabilities, and networking disabled. They do not receive host bind mounts or access to the Docker socket. Container isolation shares the host Linux kernel and is not equivalent to a virtual machine.
+
+## Architecture
+
+The production Docker image serves the built React client and TypeScript Express API from one origin. Express handles authenticated REST operations and terminal/monitoring WebSockets, and uses Docker Engine to manage restricted lab containers. Supabase Auth verifies identities; PostgreSQL stores profiles, lab ownership, and related application records. The browser never receives Docker credentials or direct Docker access.
+
+For deployment, Compose runs the service as a non-root user with a read-only root filesystem, dropped capabilities, and access only to the Docker socket and the server-side backup directory. The host publishes the service on a loopback port for the configured HTTPS ingress. The live public entry point is [https://oshub.villadiva.mk/](https://oshub.villadiva.mk/); the ingress is configured on the host and is not part of this repository. See [the architecture](docs/architecture.md) for request flows and security boundaries.
 
 ## Prerequisites
 
-- Linux host (Ubuntu or Debian recommended)
+- Linux host (Ubuntu or Debian recommended) for local Docker-backed development
 - Git
-- Node.js 22 LTS or newer and npm
+- Node.js 22 or newer and npm
 - Docker Engine with the Compose plugin
 - A non-root user allowed to use Docker locally
 
@@ -27,78 +37,55 @@ Labs keep their files in a Docker named volume and can be backed up and restored
 ## Repository layout
 
 ```text
-client/          React/Vite browser terminal
+client/          React/Vite browser application and xterm.js terminal
 server/          Express API, WebSocket server, and Docker integration
   templates/     Approved environment definitions
-package.json     Dependencies and scripts for the entire project
-compose.yaml     Home-server deployment scaffold
-docs/
-  architecture.md
-  development-journal.md
-  git-workflow.md
 supabase/        PostgreSQL schema and security migrations
-backups/         Local backup output (ignored by Git)
+package.json     Dependencies and scripts for the entire project
+compose.yaml     Production deployment service
+Dockerfile       Multi-stage production image
+docs/            Architecture, development journal, and Git workflow
+backups/         Server-side backup output (ignored by Git)
 ```
 
-## Quick verification
+## Local development
+
+Copy `.env.example` to `.env`, then set the Supabase project URL and keys for both the browser (`VITE_` variables) and server (`OSHUB_` variables). Never commit `.env`, backups, credentials, or tokens. The Supabase publishable key may be included in the browser build; keep `OSHUB_SUPABASE_SECRET_KEY` server-only.
+
+Install and verify from the repository root:
 
 ```bash
-node --version
-npm --version
-docker --version
-docker compose version
 npm ci
 npm test
 npm run typecheck
 npm run build
+```
+
+For a Compose configuration check, create `.env` first and run:
+
+```bash
 docker compose --profile deployment config --quiet
 ```
 
-Run the API and browser client in separate terminals from the repository root:
+Run the API and Vite client in separate terminals:
 
 ```bash
 npm run dev
 npm run dev:client
 ```
 
-Open `http://127.0.0.1:5173/` and register or sign in. The protected command deck can create a lab from an approved template, start it, open its terminal, then stop or delete it. Restart is available for running labs; deletion requires a stopped lab and confirmation. Email ownership verification and self-service password recovery are intentionally disabled for this course deployment.
+Open `http://localhost:5173/` and register or sign in. The command deck can create a lab from an approved template, start it, open its terminal, then stop or delete it. Restart is available for running labs; deletion requires a stopped lab and confirmation. Password recovery is not currently implemented in the client. Whether account confirmation is required is controlled by the Supabase project's Auth settings.
 
-In a third terminal, the API health check is:
-
-```bash
-curl -i http://127.0.0.1:3001/api/health
-```
-
-Expect HTTP 200 and `{"status":"ok","service":"oshub"}`. Stop the development server with Ctrl+C. To run the compiled backend, use `npm start` after `npm run build`. The production Compose profile builds and runs the complete same-origin application.
+The API health check is `curl -i http://localhost:3001/api/health`; expect HTTP 200 and `{"status":"ok","service":"oshub"}`. Stop the development servers with Ctrl+C. To run the compiled backend, use `npm start` after `npm run build`.
 
 ## Configuration
 
-Copy `.env.example` to `.env` for local development. Never commit `.env`, backups, credentials, or tokens.
+OSHub-specific settings use the `OSHUB_` prefix. `NODE_ENV` is the standard Node.js setting. The development API defaults to port 3001 and binds to loopback; the Vite client defaults to port 5173. Configure these with `OSHUB_SERVER_PORT` and `OSHUB_CLIENT_PORT`.
 
-OSHub settings use the `OSHUB_` prefix. `NODE_ENV` is the standard Node.js ecosystem setting.
+Docker access defaults to Docker Desktop's Linux engine named pipe on Windows and `/var/run/docker.sock` on Unix. Set `OSHUB_DOCKER_SOCKET_PATH` to override the endpoint. For Docker Desktop on Linux, this is commonly `/home/<user>/.docker/desktop/docker.sock`.
 
-The browser receives only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Express uses the matching `OSHUB_SUPABASE_URL` and publishable key to verify identities, and keeps `OSHUB_SUPABASE_SECRET_KEY` server-only. Never create a `VITE_` variable containing the secret key.
+The production Compose service listens inside the container on port 3001 and maps to the configurable host port `OSHUB_HOST_PORT` (default 8080). Set `OSHUB_DOCKER_GID` to the numeric group ID of the host Docker socket. The service uses `OSHUB_SERVER_HOST=0.0.0.0` only inside the container so Compose can reach it; its published host port is loopback-only. The hosted HTTPS ingress forwards requests for the public domain to this service without exposing the Docker socket or opening a direct public application port.
 
-The backend listens on `127.0.0.1` and defaults to port 3001; the Vite proxy follows `OSHUB_SERVER_PORT`. The client defaults to port 5173 and follows `OSHUB_CLIENT_PORT`. If a port is taken, change the matching value in `.env`. If curl reports connection refused, check that the server is running and that the port matches its startup message.
+## Project status
 
-Docker access defaults to Docker Desktop's Linux engine named pipe on Windows and `/var/run/docker.sock` on Unix. For Docker Desktop on Linux, set `OSHUB_DOCKER_SOCKET_PATH` in `.env` to the absolute path of its user socket, commonly `/home/<user>/.docker/desktop/docker.sock`.
-
-## Planned stages
-
-1. Architecture and project setup
-2. Local Express backend foundation
-3. Ubuntu container lifecycle with CPU, memory, process, and network restrictions (ready for review)
-4. Minimal environment management UI (implemented)
-5. Interactive terminal and first end-to-end local demo (implemented and locally verified)
-6. Resource monitoring (implemented)
-7. Persistent files, inactivity automation, backup and restore, and additional templates (implemented and locally verified)
-8. Supabase authentication, ownership, and security hardening (implemented and verified)
-9. Hacker-workstation redesign (implemented)
-10. Production container packaging (implemented and locally verified)
-11. Home-server and Cloudflare Tunnel deployment (guided deployment remaining)
-
-## Home-server deployment target
-
-The finished system runs on a Linux home server as one Docker Compose service. The production image packages the built React frontend and the Express API, terminal WebSockets, monitoring WebSockets, and Docker integration together.
-
-The Compose service binds a configurable host loopback port to Express, runs as a non-root user on a read-only filesystem, and mounts the Docker socket plus the backup directory. Set `OSHUB_DOCKER_GID` to the socket's numeric group on the host. Cloudflare Tunnel will connect the public HTTPS origin `oshub.villadiva.mk` to this loopback service without opening a router port.
+Architecture, local API, restricted Docker lifecycle, browser terminal, monitoring, storage and backups, idle shutdown, Supabase authentication and ownership, and production container packaging are implemented. The application is hosted at [oshub.villadiva.mk](https://oshub.villadiva.mk/). Deployment ingress and host configuration are managed outside this repository.
